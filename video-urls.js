@@ -69,14 +69,14 @@ const VIDEO_COUNT_MANAGER = {
     // Get stored count for platform
     getStoredCount(platform) {
         const key = this.keys[platform];
-        const stored = localStorage.getItem(key);
+        let stored = null; try { stored = localStorage.getItem(key); } catch (_) {}
         return stored ? parseInt(stored, 10) : null;
     },
 
     // Save count for platform
     saveCount(platform, count) {
         const key = this.keys[platform];
-        localStorage.setItem(key, count.toString());
+        try { localStorage.setItem(key, count.toString()); } catch (_) {}
         console.log(`📁 Saved ${platform} count: ${count} (key: ${key})`);
     },
 
@@ -138,7 +138,7 @@ function generateVideoUrls(platform) {
 // Generate the video URL arrays dynamically with localStorage strategy
 function initializeVideoSystem() {
     // Detect platform
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900) || window.innerWidth <= 768;
     const platform = isMobile ? 'mobile' : 'desktop';
 
     // Process video count and get strategy
@@ -162,6 +162,8 @@ function initializeVideoSystem() {
 
 // Initialize the video system
 window.VIDEO_URLS = initializeVideoSystem();
+// Optional separately hosted, original per-film score URLs. No extra media is requested unless mapped.
+window.VIDEO_SCORE_URLS = window.VIDEO_SCORE_URLS || {};
 
 // Enhanced error handling and URL validation for Dreams and Poems v024
 window.VIDEO_ERROR_HANDLER = {

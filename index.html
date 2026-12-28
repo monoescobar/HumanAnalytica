@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description"
         content="Human Analytica is a multimedia art series exploring the subtle, deeply unsettling dynamics of human interaction through AI-generated moving images.">
     <meta name="theme-color" content="#000000">
@@ -20,7 +20,9 @@
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512x512.png">
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192x192.png">
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512x512.png">
-    <link rel="stylesheet" href="styles.css?v=0.025">
+    <link rel="dns-prefetch" href="//filedn.com">
+    <link rel="preconnect" href="https://filedn.com">
+    <link rel="stylesheet" href="styles.css?v=0.026">
 </head>
 
 <body>
@@ -29,8 +31,8 @@
     </div>
 
     <div id="video-container">
-        <video id="video" autoplay muted playsinline preload="auto"></video>
-        <video id="video2" autoplay muted playsinline preload="auto" style="opacity: 0;"></video>
+        <video id="video" muted playsinline preload="none"></video>
+        <video id="video2" muted playsinline preload="none" style="opacity: 0;"></video>
 
         <div id="sound-notification" role="status" aria-live="polite" aria-hidden="true">
             <span class="text">Sound Off</span>
@@ -81,8 +83,8 @@
     </div>
 
     <!-- Load video URLs -->
-    <script src="video-urls.js?v=0.025"></script>
-    <script src="main.js?v=0.025"></script>
+    <script defer src="video-urls.js?v=0.026"></script>
+    <script defer src="main.js?v=0.026"></script>
 </body>
 
 </html>

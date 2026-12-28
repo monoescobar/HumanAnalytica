@@ -413,3 +413,7 @@ html[data-platform="mobile"] #human-analytica-button {
 /* Same portrait lock as native videos; no horizontal reflow on phones. */
 @media (orientation:landscape){html[data-platform="mobile"] #ha-motion-canvas{width:min(100vw,calc(100dvh * 9 / 16))!important;height:100dvh!important;left:50%!important;right:auto!important;transform:translateX(-50%);object-fit:contain!important;}}
 #sound-notification,#loading,#next-button,#human-analytica-button,#info-area,#device-info{z-index:10;}
+
+#loading.manual-start {pointer-events:auto;max-width: min(78vw,380px);color:#d0d0d0;text-align:center;}
+#start-artwork:not([hidden]){display:block;margin:16px auto 0;padding:12px 20px;border:1px solid #aaa;border-radius:4px;background:#151515;color:white;font:inherit;cursor:pointer;touch-action:manipulation;}
+#start-artwork[hidden]{display:none;}

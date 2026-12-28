@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.036-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.037-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const $=id=>document.getElementById(id), videos=[$("video"),$("video2")], stage=$("video-container"), notification=$("sound-notification"), loading=$("loading"), info=$("info-area"), debug=$("device-info"), infoButton=$("next-button"), artistButton=$("human-analytica-button");
@@ -11,8 +11,10 @@
  let active=videos[0],inactive=videos[1],current=null,pending=null,ready=false,loadingNext=false,transition=null,mode="flow",sound=false,context=null,audioGraph=new Map(),audioAvailable=true,refreshAt=0,listPromise=null,playing=false,timer=null,clock=null,initialTimer=null,preloadTimer=null,initialId=0,debugShown=false,infoShown=false,lastTap=0,beforeTap=false,desktopClicks=0,desktopTimer=null,mutedFallback=false;
  const CATALOG_CACHE="HA_R2_catalog_v1_"+format;
  videos.forEach((v,i)=>{v.crossOrigin="anonymous";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.setAttribute("muted","");v.defaultMuted=true;v.muted=true;v.autoplay=i===0;v.loop=true;v.style.opacity=i===0?"1":"0";v.style.zIndex=i===0?"1":"0";});
- function status(text){loading.querySelector(".text").textContent=text;loading.classList.add("show");loading.setAttribute("aria-hidden","false");}
- function hideStatus(){loading.classList.remove("show");loading.setAttribute("aria-hidden","true");}
+ const startButton=$("start-artwork");
+ function status(text){loading.querySelector(".text").textContent=text;loading.classList.add("show");loading.setAttribute("aria-hidden","false");startButton.hidden=true;loading.classList.remove("manual-start");}
+ function offerStart(){status("Your browser requires a gesture before video playback.");startButton.hidden=false;loading.classList.add("manual-start");}
+ function hideStatus(){loading.classList.remove("show","manual-start");loading.setAttribute("aria-hidden","true");startButton.hidden=true;}
  function controls(on){[infoButton,artistButton].forEach(x=>x.classList.toggle("show",on));}
  function notice(text){
    notification.querySelector(".text").innerHTML=text;
@@ -177,10 +179,11 @@
        clearTimeout(initialRetry);
        if(initialTries>=2&&!canvasAttempted&&!canvasBooting&&window.VideoDecoder&&!matchMedia("(prefers-reduced-motion: reduce)").matches){startCanvas(initialItem);}
        else if(initialTries<5){initialRetry=setTimeout(()=>tryFirst(id,"retry"),Math.min(1500,250*initialTries));}
-       else {clearTimeout(initialTimer);initialTimer=null;status("Automatic playback is blocked by this browser. Open in Safari or check Low Power Mode.");}
+       else {clearTimeout(initialTimer);initialTimer=null;offerStart();}
      }else if(initialTries<5){clearTimeout(initialRetry);initialRetry=setTimeout(()=>tryFirst(id,"readiness retry"),350);}
    });
  }
+ startButton.addEventListener("click",e=>{e.stopPropagation();if(playing||canvasBooting)return;initialTries=0;initialPlayPending=false;tryFirst(initialId,"start button");});
  function beginFirst(){
    const item=playlist.reserve();
    if(!item){status("Video unavailable; reload to retry");return;}
@@ -192,7 +195,7 @@
    const failed=()=>{if(id===initialId&&!playing){clearTimeout(initialTimer);clearTimeout(initialRetry);active.onplaying=active.onerror=active.onloadedmetadata=active.onloadeddata=active.oncanplay=null;playlist.fail(item.id);beginFirst();}};
    active.onerror=failed;
    for(const event of ["loadedmetadata","loadeddata","canplay"])active["on"+event]=()=>{if(initialTries<5)tryFirst(id,event);};
-   initialTimer=setTimeout(()=>{if(id===initialId&&!playing){if(initialBlocked){status("Automatic playback is blocked by this browser. Open in Safari or check Low Power Mode.");}else if(document.hidden){initialDiagnostic="waiting for visible page";updateDebug();}else failed();}},15000);
+   initialTimer=setTimeout(()=>{if(id===initialId&&!playing){if(initialBlocked){offerStart();}else if(document.hidden){initialDiagnostic="waiting for visible page";updateDebug();}else failed();}},15000);
    active.src=item.url; active.load();
    // Give layout/visibility and Safari's own autoplay event a chance to settle.
    requestAnimationFrame(()=>tryFirst(id,"visible frame"));
@@ -205,9 +208,9 @@
    status("Loading artwork");
    try{
      const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.036");
-     canvasPlayer=new CanvasMotionPlayer({mobile,stage,reserve:async()=>{if(Date.now()-refreshAt>=60000)await refresh();return playlist.reserve();},onFirst:o=>{canvasBooting=false;playing=true;current=o;initialItem=null;playlist.played(o.id,o.etag);hideStatus();updateDebug();},onChanged:o=>{current=o;playlist.played(o.id,o.etag);updateDebug();},onSkip:o=>{playlist.fail(o.id);},onError:e=>{console.warn("Canvas playback",e.message);canvasPlayer=null;playing=false;canvasBooting=false;status("Animation unavailable. Tap to start video.");beginFirst();}});
+     canvasPlayer=new CanvasMotionPlayer({mobile,stage,reserve:async()=>{if(Date.now()-refreshAt>=60000)await refresh();return playlist.reserve();},onFirst:o=>{canvasBooting=false;playing=true;current=o;initialItem=null;playlist.played(o.id,o.etag);hideStatus();updateDebug();},onChanged:o=>{current=o;playlist.played(o.id,o.etag);updateDebug();},onSkip:o=>{playlist.fail(o.id);},onError:e=>{console.warn("Canvas playback",e.message);canvasPlayer=null;playing=false;canvasBooting=false;beginFirst();offerStart();}});
      await canvasPlayer.start(item);
-   }catch(e){console.warn("Canvas startup",e.message);canvasPlayer?.stop();canvasPlayer=null;canvasBooting=false;playing=false;initialItem=null;status("Animation unavailable. Tap to start video.");beginFirst();}
+   }catch(e){console.warn("Canvas startup",e.message);canvasPlayer?.stop();canvasPlayer=null;canvasBooting=false;playing=false;initialItem=null;beginFirst();offerStart();}
  }
  let switching=false;
  async function change(){

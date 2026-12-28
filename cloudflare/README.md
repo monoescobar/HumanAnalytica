@@ -18,3 +18,7 @@ The site and all source code stay in GitHub Pages. The dedicated R2 Standard buc
 5. Tests: `node tests/playlist.test.cjs` and `node tests/worker.test.mjs`. These test shuffle, addition/removal, resume, read-only routing, CORS and Range using simulated storage. They do not establish actual iPhone behavior or live Cloudflare deployment.
 
 No credentials or private file paths are stored in this repository.
+
+## Additional cutover gates
+- Cold catalog requests abort after six seconds; test timeout and retry. Test a transient video failure and replacing a failed key with a different ETag in an already-open session. Check both Wi-Fi and cellular on a physical iPhone if available.
+- Workers Free is separately capped at 100,000 requests per UTC day across the account. R2 budget alerts notify about costs; they are not a hard spend cap. Review account usage before enabling public delivery.

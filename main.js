@@ -43,7 +43,7 @@
      itemMap.set(o.id,{id:o.id,url:u.href,etag:o.etag||""});
    }
    playlist.refresh([...itemMap.values()]);
-   if(pending&&!itemMap.has(pending.id)&&!transition){stopNext();inactive.pause();inactive.removeAttribute("src");inactive.load();pending=null;ready=false;loadingNext=false;}
+   if(pending&&(!itemMap.has(pending.id)||itemMap.get(pending.id).etag!==pending.etag)&&!transition){stopNext();inactive.pause();inactive.removeAttribute("src");inactive.load();pending=null;ready=false;loadingNext=false;}
    updateDebug();
    return playlist.count;
  }
@@ -52,14 +52,15 @@
    if(listPromise)return listPromise;
    if(!force&&Date.now()-refreshAt<60000)return playlist.count;
    listPromise=(async()=>{
+    const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),6000);
     try{
-      const res=await fetch(new URL("/catalog/"+format,endpoint),{cache:"no-cache"});
+      const res=await fetch(new URL("/catalog/"+format,endpoint),{cache:"no-cache",signal:controller.signal});
       if(!res.ok)throw Error("Catalog unavailable");
       const payload=await res.json();const n=selectCatalog(payload);refreshAt=Date.now();
       try{storage.setItem(CATALOG_CACHE,JSON.stringify({at:refreshAt,payload}));}catch{}
       return n;
     }catch(e){console.warn("Catalog refresh",e.message);return playlist.count;}
-    finally{listPromise=null;}
+    finally{clearTimeout(deadline);listPromise=null;}
    })();return listPromise;
  }
  function setGain(v,value){
@@ -137,16 +138,23 @@
    updateDebug(); if(clock===null)clock=requestAnimationFrame(tick);
    setTimeout(loadNext,mobile?1200:250);
  }
+ let catalogAttempts=0, startupBusy=false;
  async function startup(){
-   if(!endpoint){status("Media setup pending");return;}
+   if(playing||startupBusy)return;startupBusy=true;
+   if(!endpoint){status("Media setup pending");startupBusy=false;return;}
    try{
      const saved=JSON.parse(storage.getItem(CATALOG_CACHE)||"null");
      if(saved&&Date.now()-saved.at<300000)selectCatalog(saved.payload);
    }catch{}
    const live=refresh(true);
    if(!playlist.count)await live;
-   if(!playlist.count){status("No videos available");return;}
-   beginFirst();
+   if(!playlist.count){
+     startupBusy=false;
+     if(catalogAttempts++<1){status("Connecting to video library…");setTimeout(startup,750);}
+     else status("Video library unavailable; reload to retry");
+     return;
+   }
+   catalogAttempts=0;startupBusy=false;beginFirst();
  }
  function beginFirst(){
    const item=playlist.reserve();

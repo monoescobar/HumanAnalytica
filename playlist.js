@@ -5,9 +5,9 @@
    return a;
  }
  class VideoPlaylist {
-   constructor(format,storage,random=Math.random){
-     this.key="HA_playlist_v1_"+format;this.storage=storage;this.random=random;
-     this.entries=new Map();this.failed=new Set();this.pending=null;
+   constructor(format,storage,random=Math.random,now=Date.now){
+     this.key="HA_playlist_v1_"+format;this.storage=storage;this.random=random;this.now=now;
+     this.entries=new Map();this.failed=new Map();this.pending=null;
      let d={};try{d=JSON.parse(storage.getItem(this.key)||"{}")||{};}catch{}
      this.seen=new Set(Array.isArray(d.seen)?d.seen:[]);this.remaining=Array.isArray(d.remaining)?d.remaining:[];this.last=typeof d.last==="string"?d.last:null;
    }
@@ -15,7 +15,10 @@
    refresh(items){
      const next=new Map(items.filter(x=>x&&typeof x.id==="string"&&typeof x.url==="string").map(x=>[x.id,x]));
      this.entries=next; this.seen=new Set([...this.seen].filter(x=>next.has(x)));
-     this.failed=new Set([...this.failed].filter(x=>next.has(x)));
+     // A replaced object (new ETag) is eligible immediately. A transient error
+     // retries after a bounded cooldown on the next catalog refresh, never in a tight loop.
+     this.failed=new Map([...this.failed].filter(([id,failed])=>
+       next.has(id)&&next.get(id).etag===failed.etag&&this.now()-failed.at<60000));
      const okay=id=>next.has(id)&&!this.seen.has(id)&&!this.failed.has(id);
      this.remaining=[...new Set(this.remaining.filter(okay))];
      if(this.pending&&!okay(this.pending))this.pending=null;
@@ -45,7 +48,7 @@
      if(this.pending===id)this.pending=null;
      this.remaining=this.remaining.filter(x=>x!==id);this.persist();
    }
-   fail(id){this.failed.add(id);if(this.pending===id)this.pending=null;this.remaining=this.remaining.filter(x=>x!==id);this.persist();}
+   fail(id){this.failed.set(id,{etag:this.entries.get(id)?.etag,at:this.now()});if(this.pending===id)this.pending=null;this.remaining=this.remaining.filter(x=>x!==id);this.persist();}
    get count(){return this.entries.size;}
  }
  if(typeof module!=="undefined"&&module.exports)module.exports={VideoPlaylist,shuffle};

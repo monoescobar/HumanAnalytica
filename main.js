@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.039-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.040-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");let motionPaused=false;
@@ -10,7 +10,7 @@
  const mediaBase=window.HA_MEDIA_BASE;let endpoint;try{endpoint=mediaBase?new URL(mediaBase):null;}catch{}
  if(endpoint && endpoint.protocol!=="https:" && !["localhost","127.0.0.1"].includes(endpoint.hostname))endpoint=null;
  let active=videos[0],inactive=videos[1],current=null,pending=null,ready=false,loadingNext=false,transition=null,mode="flow",sound=false,context=null,audioGraph=new Map(),audioAvailable=true,refreshAt=0,listPromise=null,playing=false,timer=null,clock=null,initialTimer=null,preloadTimer=null,initialId=0,debugShown=false,infoShown=false,lastTap=0,beforeTap=false,desktopClicks=0,desktopTimer=null,mutedFallback=false;
- const CATALOG_CACHE="HA_R2_catalog_v1_"+format;
+ const CATALOG_CACHE="HA_R2_catalog_v2_"+format;
  videos.forEach((v,i)=>{v.crossOrigin="anonymous";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.setAttribute("muted","");v.defaultMuted=true;v.muted=true;v.autoplay=i===0;v.loop=true;v.style.opacity=i===0?"1":"0";v.style.zIndex=i===0?"1":"0";});
  const startButton=$("start-artwork"),motionButton=$("motion-toggle");
  motionButton.hidden=true;
@@ -43,7 +43,7 @@
    for(const o of payload.videos){
      if(!o||typeof o.id!=="string"||!o.id.startsWith(format+"/")||!o.id.toLowerCase().endsWith(".mp4"))continue;
      const u=new URL(o.url,endpoint);
-     if(u.origin!==endpoint.origin||!u.pathname.startsWith("/video/"))continue;
+     if(u.origin!==endpoint.origin||!u.pathname.startsWith("/video/v2/"+format+"/"))continue;
      itemMap.set(o.id,{id:o.id,url:u.href,etag:o.etag||""});
    }
    playlist.refresh([...itemMap.values()]);
@@ -58,7 +58,7 @@
    listPromise=(async()=>{
     const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),6000);
     try{
-      const res=await fetch(new URL("/catalog/"+format,endpoint),{cache:"no-cache",signal:controller.signal});
+      const res=await fetch(new URL("catalog/"+format+".json",document.baseURI),{cache:"no-cache",signal:controller.signal});
       if(!res.ok)throw Error("Catalog unavailable");
       const payload=await res.json();const n=selectCatalog(payload);refreshAt=Date.now();
       try{storage.setItem(CATALOG_CACHE,JSON.stringify({at:refreshAt,payload}));}catch{}
@@ -158,7 +158,7 @@
    if(!playlist.count)await live;
    if(!playlist.count){
      startupBusy=false;
-     if(catalogAttempts++<1){status("Connecting to video libraryâ€¦");setTimeout(startup,750);}
+     if(catalogAttempts++<1){status("Connecting to video library…");setTimeout(startup,750);}
      else status("Video library unavailable; reload to retry");
      return;
    }

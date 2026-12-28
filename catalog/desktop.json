@@ -1,0 +1,23 @@
+{
+  "format": "desktop",
+  "videos": [
+    {
+      "id": "desktop/times-square.mp4",
+      "bytes": 47617797,
+      "etag": "45eec28adc0d9879acd88a968a0e1b55e6549a81b9688e857e0c07691a9b932f",
+      "url": "/video/v2/desktop/times-square-45eec28adc0d9879.mp4"
+    },
+    {
+      "id": "desktop/the-sail.mp4",
+      "bytes": 50154616,
+      "etag": "5653ce1abe1a413037bf6f37b3049be241f29379610e4ad1fdd6b69c24e0213c",
+      "url": "/video/v2/desktop/the-sail-5653ce1abe1a4130.mp4"
+    },
+    {
+      "id": "desktop/undertow.mp4",
+      "bytes": 47552621,
+      "etag": "249775ba532780125fc4c9194979373dac04c3f3c76383eb620eb6164141d3ef",
+      "url": "/video/v2/desktop/undertow-249775ba53278012.mp4"
+    }
+  ]
+}

@@ -2,20 +2,26 @@
 
 The site and all source code stay in GitHub Pages. The dedicated R2 Standard bucket stores MP4 files only; source masters are retained separately.
 
+## Active collection
+
+The homepage plays Version 2. GitHub Pages serves the two release lists under `catalog/`. The frozen player at `/v1/` reads its own lists under `v1/catalog/`. Preserve the original R2 keys under `mobile/` and `desktop/` exactly as they are. Changing a file there would also change the archive.
+
 ## Artist workflow
-- Upload vertical MP4s to the bucket folder **mobile/**.
-- Upload horizontal MP4s to **desktop/**.
-- Replace an existing file by uploading a new file at the same key, or remove a file from R2 to remove it from the public catalog. Keep the local original before deletion.
-- File names can be descriptive or numbered; there is no count constant to edit. The read-only catalog is refreshed automatically (up to about one minute while playing; reload also refreshes it).
+
+- Finish and approve both orientations and an original score for each work. Share the score between the vertical and horizontal editions.
+- Place the vertical MP4 in `v2/mobile/` and its horizontal partner in `v2/desktop/`. Include the lowercase title slug and first 16 lowercase hexadecimal digits of that file’s SHA-256 in each filename.
+- Keep the same logical title in both catalog IDs, such as `mobile/the-sail.mp4` and `desktop/the-sail.mp4`. Each catalog entry carries the file size in bytes, its full SHA-256 as the playlist version tag and its matching `/video/v2/` URL.
+- Verify both media URLs before updating the two lists together. Uploading a new MP4 alone leaves the homepage unchanged. Keep previously published keys intact.
+- When a later version is ready, freeze the current player and its catalogs under `/v2/` before switching the homepage.
 - Each browser and format maintains its own shuffled playback cycle. A video is marked played only when playback begins. It is not replayed in Flow until every currently available video has played, except when only one is available. Hold intentionally repeats the current piece.
 - Keep sound embedded in each MP4. For streaming compatibility, produce H.264/AAC MP4 with fast-start metadata. Losslessly remux an existing MP4 with `ffmpeg -i input.mp4 -map 0 -c copy -movflags +faststart output.mp4`. Never overwrite source masters.
 
 ## Deployment
 1. Activate R2 only with the account owner's approval, using the free included monthly allowances and the Standard storage class. No paid Workers plan is needed. Usage beyond included R2 allowances can be billed, so review account usage and budget alerts.
-2. Create the dedicated private bucket named `humananalytica-videos`; use folders `mobile/` and `desktop/`. Upload the verified video library. Do not upload code, credentials, or unrelated assets to this bucket.
-3. Deploy `cloudflare/worker.mjs` with its binding VIDEOS pointing only to this bucket. The Worker allows read-only catalog/MP4 requests for those folders; no public writes, and CORS allows the Human Analytica artwork site. Keep the public bucket endpoint disabled; the Worker gives normal range responses and can serve the embedded sound with Web Audio.
+2. Use the existing private bucket `humananalytica-videos`. Upload only the verified MP4s.
+3. Deploy `cloudflare/worker.mjs` with the existing VIDEOS binding. Keep the bucket private. The Worker provides read-only byte ranges for both releases and retains the legacy catalog routes for compatibility.
 4. Verify live Worker health, both catalog counts, sample HTTP 206 and Content-Range, media autoplay, orientation, and sound on actual iPhone where possible. Set the verified HTTPS Worker origin in `media-config.js`. Merge only after these checks. The original website remains a rollback commit in GitHub.
-5. Tests: `node tests/playlist.test.cjs` and `node tests/worker.test.mjs`. These test shuffle, addition/removal, resume, read-only routing, CORS and Range using simulated storage. They do not establish actual iPhone behavior or live Cloudflare deployment.
+5. Run `node tests/playlist.test.cjs` and `node tests/worker.test.mjs`. These test shuffle, addition/removal, resume, read-only routing, CORS and Range using simulated storage. They do not establish actual iPhone behavior or live Cloudflare deployment.
 
 No credentials or private file paths are stored in this repository.
 

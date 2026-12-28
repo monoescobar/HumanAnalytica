@@ -6,7 +6,7 @@
  }
  class VideoPlaylist {
    constructor(format,storage,random=Math.random,now=Date.now){
-     this.key="HA_playlist_v1_"+format;this.storage=storage;this.random=random;this.now=now;
+     this.key="HA_playlist_v2_"+format;this.storage=storage;this.random=random;this.now=now;
      this.entries=new Map();this.failed=new Map();this.pending=null;
      let d={};try{d=JSON.parse(storage.getItem(this.key)||"{}")||{};}catch{}
      this.seen=new Set(Array.isArray(d.seen)?d.seen:[]);this.seenVersions=new Map(Array.isArray(d.seenVersions)?d.seenVersions:[]);this.remaining=Array.isArray(d.remaining)?d.remaining:[];this.last=typeof d.last==="string"?d.last:null;

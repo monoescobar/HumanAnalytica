@@ -20,3 +20,46 @@ time=60001;retry.refresh(two);assert(!retry.failed.has(bad.id),"transient failur
 console.log("PASS: same-key replacement and time-bounded retry recovery.");
 
 const saved=store();let replaced=new VideoPlaylist("mobile",saved,()=>.5);const first=[{id:"mobile/a.mp4",url:"/video/a?v=old",etag:"old"},{id:"mobile/b.mp4",url:"/video/b?v=old",etag:"old"}];replaced.refresh(first);const track=replaced.reserve();replaced.played(track.id,track.etag);replaced=new VideoPlaylist("mobile",saved,()=>.5);replaced.refresh(first);assert(replaced.seen.has(track.id));replaced.refresh(first.map(o=>({...o,url:o.url.replace("old","new"),etag:"new"})));assert.equal(replaced.seen.size,0);assert.equal(replaced.count,2);const pair=[];for(let i=0;i<2;i++){const x=replaced.reserve();pair.push(x.id);assert.equal(x.etag,"new");replaced.played(x.id,x.etag);}assert.equal(new Set(pair).size,2);console.log("PASS: replacement of whole library resets previously played versions without repeats.");
+
+const {readFileSync} = require("node:fs");
+const {join} = require("node:path");
+const releasedSlugs = new Map();
+const releaseStorage = store();
+for (const format of ["mobile", "desktop"]) {
+  const catalog = JSON.parse(readFileSync(join(__dirname, "..", "catalog", format + ".json"), "utf8"));
+  assert.equal(catalog.format, format);
+  const slugs = [];
+  for (const {id, url, bytes, etag} of catalog.videos) {
+    const slug = id.slice(format.length + 1, -4);
+    assert.match(slug, /^[a-z0-9-]+$/);
+    assert.equal(id, format + "/" + slug + ".mp4");
+    assert.match(etag, /^[a-f0-9]{64}$/);
+    assert.equal(url, "/video/v2/" + format + "/" + slug + "-" + etag.slice(0, 16) + ".mp4");
+    assert(Number.isSafeInteger(bytes) && bytes > 0 && bytes <= 128 * 1024 * 1024);
+    slugs.push(slug);
+  }
+  assert.equal(new Set(slugs).size, slugs.length);
+  releasedSlugs.set(format, slugs.sort());
+  const oldKeys = ["HA_playlist_v1_" + format, "HA_ARCHIVE_20261228_playlist_" + format];
+  for (const key of oldKeys) releaseStorage.setItem(key, "sentinel");
+
+  const playlist = new VideoPlaylist(format, releaseStorage);
+  playlist.refresh(catalog.videos);
+  let previous = null;
+  for (let cycle = 0; cycle < 5; cycle++) {
+    const played = new Set();
+    for (let i = 0; i < slugs.length; i++) {
+      const item = playlist.reserve();
+      assert(!played.has(item.id));
+      if (slugs.length > 1) assert.notEqual(item.id, previous);
+      playlist.played(item.id, item.etag);
+      playlist.refresh(catalog.videos);
+      played.add(item.id);
+      previous = item.id;
+    }
+    assert.equal(played.size, slugs.length);
+  }
+  for (const key of oldKeys) assert.equal(releaseStorage.getItem(key), "sentinel");
+}
+assert.deepEqual(releasedSlugs.get("mobile"), releasedSlugs.get("desktop"));
+console.log("PASS: paired release catalogs, versioned paths, isolated shuffle histories and five cycles in each orientation.");

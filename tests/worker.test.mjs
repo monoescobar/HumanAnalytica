@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../cloudflare/worker.mjs";
 const bytes=new Uint8Array([1,2,3,4,5,6,7,8]);
 const objects=new Map([["mobile/A.mp4",bytes],["desktop/B.MP4",bytes],["mobile/private.txt",bytes],["other/ignored.mp4",bytes]]);
@@ -22,3 +23,31 @@ r=await req("/video/mobile/private.txt");assert.equal(r.status,404);
 r=await req("/video/mobile/A.mp4",{},"PUT");assert.equal(r.status,405);
 r=await req("/video/mobile/A.mp4",{Origin:"https://untrusted.example"});assert.equal(r.headers.get("Access-Control-Allow-Origin"),null);
 console.log("PASS: mobile and desktop dynamic lists, MP4-only read endpoints, CORS, 206 range, 416, HEAD, conditional GET, no writes.");
+
+// Exercise the actual published paths without requiring live R2 access.
+for (const format of ["mobile", "desktop"]) {
+  const file = new URL("../catalog/" + format + ".json", import.meta.url);
+  const release = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(release.format, format);
+  assert(release.videos.length > 0);
+  const original = await (await req("/catalog/" + format, origin)).json();
+  for (const video of release.videos) {
+    const key = video.url.slice("/video/".length);
+    objects.set(key, bytes);
+    const partial = await req(video.url, {...origin, Range: "bytes=2-5"});
+    assert.equal(partial.status, 206);
+    assert.equal(partial.headers.get("Content-Range"), "bytes 2-5/8");
+    assert.equal(partial.headers.get("Access-Control-Allow-Origin"), origin.Origin);
+    assert.deepEqual(new Uint8Array(await partial.arrayBuffer()), bytes.slice(2, 6));
+    const head = await req(video.url, origin, "HEAD");
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("Content-Length"), String(bytes.length));
+  }
+  const after = await (await req("/catalog/" + format, origin)).json();
+  assert.deepEqual(after, original, "Published files must stay outside the original catalog");
+}
+for (const key of ["v2/mobile/draft.mp4","v2/private/film-0123456789abcdef.mp4","v2/desktop/temp/film-0123456789abcdef.mp4"]) {
+  objects.set(key,bytes);
+  assert.equal((await req("/video/"+key)).status,404);
+}
+console.log("PASS: Version 2 delivery, MP4 ranges and original catalog isolation.");

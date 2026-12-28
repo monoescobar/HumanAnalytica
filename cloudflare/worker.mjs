@@ -104,6 +104,10 @@ export default {
         return await catalog(request,env,path.slice(9),ctx);
       if (path.startsWith("/video/")) {
         let key;try{key=decodeURIComponent(path.slice(7));}catch{return new Response("Invalid path",{status:400,headers:h});}
+        // Version 2 serves published, content-versioned files. The original catalogs stay frozen.
+        if (/^v2\/(mobile|desktop)\/[a-z0-9-]+-[a-f0-9]{16}\.mp4$/.test(key)) {
+          return await video(request,env,key);
+        }
         const format=key.split("/")[0];
         if (FORMATS.has(format) && isVideo(key,format+"/")) return await video(request,env,key);
       }

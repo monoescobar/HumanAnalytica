@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.038-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.039-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");let motionPaused=false;
@@ -13,7 +13,7 @@
  const CATALOG_CACHE="HA_R2_catalog_v1_"+format;
  videos.forEach((v,i)=>{v.crossOrigin="anonymous";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.setAttribute("muted","");v.defaultMuted=true;v.muted=true;v.autoplay=i===0;v.loop=true;v.style.opacity=i===0?"1":"0";v.style.zIndex=i===0?"1":"0";});
  const startButton=$("start-artwork"),motionButton=$("motion-toggle");
- motionButton.hidden=!reducedMotion.matches;reducedMotion.addEventListener?.("change",()=>{motionButton.hidden=!reducedMotion.matches;});
+ motionButton.hidden=true;
  function status(text){loading.querySelector(".text").textContent=text;loading.classList.add("show");loading.setAttribute("aria-hidden","false");startButton.hidden=true;loading.classList.remove("manual-start");}
  function offerStart(){status("Your browser requires a gesture before video playback.");startButton.hidden=false;loading.classList.add("manual-start");}
  function hideStatus(){loading.classList.remove("show","manual-start");loading.setAttribute("aria-hidden","true");startButton.hidden=true;}
@@ -35,7 +35,7 @@
  }
  function toggleDebug(){debugShown=!debugShown;debug.classList.toggle("show",debugShown);controls(debugShown);updateDebug();}
  function toggleInfo(on=!infoShown){
-   infoShown=on;info.classList.toggle("show",on);info.setAttribute("aria-hidden",String(!on));infoButton.setAttribute("aria-expanded",String(on));controls(on||debugShown);
+   infoShown=on;motionButton.hidden=!on;info.classList.toggle("show",on);info.setAttribute("aria-hidden",String(!on));infoButton.setAttribute("aria-expanded",String(on));controls(on||debugShown);
  }
  function selectCatalog(payload){
    if(!payload||payload.format!==format||!Array.isArray(payload.videos))throw Error("Invalid catalog");
@@ -211,7 +211,7 @@
    active.pause();active.removeAttribute("src");active.load();active.autoplay=false;
    status("Loading artwork");
    try{
-     const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.038");
+     const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.039");
      canvasPlayer=new CanvasMotionPlayer({mobile,stage,reserve:async()=>{if(Date.now()-refreshAt>=60000)await refresh();return playlist.reserve();},onFirst:o=>{canvasBooting=false;playing=true;current=o;initialItem=null;playlist.played(o.id,o.etag);if(motionPaused)canvasPlayer.setPaused(true);hideStatus();updateDebug();},onChanged:o=>{current=o;playlist.played(o.id,o.etag);updateDebug();},onSkip:o=>{playlist.fail(o.id);},onError:e=>{console.warn("Canvas playback",e.message);canvasPlayer=null;playing=false;canvasBooting=false;beginFirst();offerStart();}});
      await canvasPlayer.start(item);
    }catch(e){console.warn("Canvas startup",e.message);canvasPlayer?.stop();canvasPlayer=null;canvasBooting=false;playing=false;initialItem=null;beginFirst();offerStart();}
@@ -285,7 +285,7 @@
  infoButton.addEventListener("click",e=>{e.stopPropagation();toggleInfo(true);});
  artistButton.addEventListener("click",()=>window.location.href="https://escobarte.com");
  info.addEventListener("click",()=>toggleInfo(false));
- document.addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();toggleSound();}else if(e.key.toLowerCase()==="f")toggleMode();else if(e.key.toLowerCase()==="p")toggleMotion();else if(e.key.toLowerCase()==="i")toggleDebug();else if(e.key==="Escape")toggleInfo(false);});
+ document.addEventListener("keydown",e=>{if(e.key===" "){if(e.target instanceof Element&&e.target.closest("button,input,textarea,a"))return;e.preventDefault();toggleSound();}else if(e.key.toLowerCase()==="f")toggleMode();else if(e.key.toLowerCase()==="p")toggleMotion();else if(e.key.toLowerCase()==="i")toggleDebug();else if(e.key==="Escape")toggleInfo(false);});
  setTimeout(()=>{if(!timer)notice(mobile?"One Tap<br>Sound On / Off<br><br>Two Taps<br>Flow / Hold":"One Click<br>Sound On / Off<br><br>Two Clicks<br>Flow / Hold<br><br>Three Clicks<br>Full Screen");},1000);
  setInterval(()=>{if(!document.hidden&&playing){refresh().then(()=>{if(!canvasPlayer&&!pending&&!transition)loadNext();});}},60000);
  startup();

@@ -22,3 +22,8 @@ No credentials or private file paths are stored in this repository.
 ## Additional cutover gates
 - Cold catalog requests abort after six seconds; test timeout and retry. Test a transient video failure and replacing a failed key with a different ETag in an already-open session. Check both Wi-Fi and cellular on a physical iPhone if available.
 - Workers Free is separately capped at 100,000 requests per UTC day across the account. R2 budget alerts notify about costs; they are not a hard spend cap. Review account usage before enabling public delivery.
+
+## Playback and accessibility
+- Muted inline playback is the default. On browsers that reject native autoplay, or report Reduce Motion, the artwork can render its original MP4 frames in a canvas when WebCodecs is available. Reduced Motion skips nonessential interface animation. The moving artwork is the essential content; pause/resume remains inside Info (and via keyboard P), not on the artwork itself.
+- Embedded MP4 audio starts after a real visitor gesture. No separate soundtrack assets are served. The canvas fallback is bounded, supports H.264 and device-supported HEVC, and falls back to a clearly labeled start control on devices that cannot autoplay or decode.
+- `node tests/canvas-audio.test.mjs` covers delayed audio across fades, hidden tabs and mute.

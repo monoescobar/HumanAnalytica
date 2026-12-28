@@ -138,7 +138,9 @@ function generateVideoUrls(platform) {
 // Generate the video URL arrays dynamically with localStorage strategy
 function initializeVideoSystem() {
     // Detect platform
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900) || window.innerWidth <= 768;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+        (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024) || window.innerWidth <= 768;
     const platform = isMobile ? 'mobile' : 'desktop';
 
     // Process video count and get strategy

@@ -1,0 +1,7 @@
+name = "humananalytica-media"
+main = "worker.mjs"
+compatibility_date = "2026-12-28"
+workers_dev = true
+[[r2_buckets]]
+binding = "VIDEOS"
+bucket_name = "humananalytica-videos"

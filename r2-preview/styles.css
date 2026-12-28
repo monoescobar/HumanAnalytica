@@ -417,3 +417,7 @@ html[data-platform="mobile"] #human-analytica-button {
 #loading.manual-start {pointer-events:auto;max-width: min(78vw,380px);color:#d0d0d0;text-align:center;}
 #start-artwork:not([hidden]){display:block;margin:16px auto 0;padding:12px 20px;border:1px solid #aaa;border-radius:4px;background:#151515;color:white;font:inherit;cursor:pointer;touch-action:manipulation;}
 #start-artwork[hidden]{display:none;}
+
+#motion-toggle[hidden]{display:none;}
+#motion-toggle{position:fixed;z-index:11;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:9px 14px;color:#eee;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35);border-radius:5px;font:12px system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation;}
+@media(prefers-reduced-motion:reduce){#loading,#sound-notification,#next-button,#human-analytica-button,#info-area,#device-info{transition:none!important;animation:none!important;}}

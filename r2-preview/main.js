@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.031-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.032-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const $=id=>document.getElementById(id), videos=[$("video"),$("video2")], stage=$("video-container"), notification=$("sound-notification"), loading=$("loading"), info=$("info-area"), debug=$("device-info"), infoButton=$("next-button"), artistButton=$("human-analytica-button");
@@ -10,7 +10,7 @@
  if(endpoint && endpoint.protocol!=="https:" && !["localhost","127.0.0.1"].includes(endpoint.hostname))endpoint=null;
  let active=videos[0],inactive=videos[1],current=null,pending=null,ready=false,loadingNext=false,transition=null,mode="flow",sound=false,context=null,audioGraph=new Map(),audioAvailable=true,refreshAt=0,listPromise=null,playing=false,timer=null,clock=null,initialTimer=null,preloadTimer=null,initialId=0,debugShown=false,infoShown=false,lastTap=0,beforeTap=false,desktopClicks=0,desktopTimer=null,mutedFallback=false;
  const CATALOG_CACHE="HA_R2_catalog_v1_"+format;
- videos.forEach((v,i)=>{v.crossOrigin="anonymous";v.playsInline=true;v.muted=true;v.defaultMuted=true;v.autoplay=i===0;v.loop=true;v.style.opacity=i===0?"1":"0";v.style.zIndex=i===0?"1":"0";});
+ videos.forEach((v,i)=>{v.crossOrigin="anonymous";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.setAttribute("muted","");v.defaultMuted=true;v.muted=true;v.autoplay=i===0;v.loop=true;v.style.opacity=i===0?"1":"0";v.style.zIndex=i===0?"1":"0";});
  function status(text){loading.querySelector(".text").textContent=text;loading.classList.add("show");loading.setAttribute("aria-hidden","false");}
  function hideStatus(){loading.classList.remove("show");loading.setAttribute("aria-hidden","true");}
  function controls(on){[infoButton,artistButton].forEach(x=>x.classList.toggle("show",on));}
@@ -27,7 +27,7 @@
    $("sound-status").textContent="Sound: "+(sound?"On":"Off");
    $("last-modified").textContent="Mode: "+mode;
    $("device-count").textContent="Played this cycle: "+playlist.seen.size+"/"+playlist.count;
-   $("storage-key").textContent="";$("app-version").textContent=VERSION;
+   $("storage-key").textContent=initialDiagnostic;$("app-version").textContent=VERSION;
  }
  function toggleDebug(){debugShown=!debugShown;debug.classList.toggle("show",debugShown);controls(debugShown);updateDebug();}
  function toggleInfo(on=!infoShown){
@@ -131,14 +131,16 @@
    preloadTimer=setTimeout(failed,15000);inactive.src=selected.url;inactive.load();
  }
  function onFirst(item){
-   clearTimeout(initialTimer);initialTimer=null;
+   clearTimeout(initialTimer);initialTimer=null;clearTimeout(initialRetry);initialRetry=null;
+   active.onplaying=active.onerror=active.onloadedmetadata=active.onloadeddata=active.oncanplay=null;
+   initialItem=null;initialBlocked=false;initialDiagnostic="";
    if(playing||!item)return;
-   playing=true;current=item;pending=null;loadingNext=false;playlist.played(item.id);
+   playing=true;current=item;pending=null;loadingNext=false;playlist.played(item.id,item.etag);
    active.style.opacity="1";active.style.zIndex="1";hideStatus();applyMix();
    updateDebug(); if(clock===null)clock=requestAnimationFrame(tick);
    setTimeout(loadNext,mobile?1200:250);
  }
- let catalogAttempts=0, startupBusy=false;
+ let catalogAttempts=0, startupBusy=false, initialItem=null, initialRetry=null, initialTries=0, initialBlocked=false, initialPlayPending=false, initialDiagnostic="";
  async function startup(){
    if(playing||startupBusy)return;startupBusy=true;
    if(!endpoint){status("Media setup pending");startupBusy=false;return;}
@@ -150,22 +152,46 @@
    if(!playlist.count)await live;
    if(!playlist.count){
      startupBusy=false;
-     if(catalogAttempts++<1){status("Connecting to video library…");setTimeout(startup,750);}
+     if(catalogAttempts++<1){status("Connecting to video libraryâ€¦");setTimeout(startup,750);}
      else status("Video library unavailable; reload to retry");
      return;
    }
    catalogAttempts=0;startupBusy=false;beginFirst();
  }
+ // Let the native, visible, muted inline element start first. A transient
+ // NotAllowedError is not a bad file: keep the same asset and retry on readiness.
+ function tryFirst(id,trigger){
+   if(playing||id!==initialId||!initialItem||document.hidden||initialPlayPending)return;
+   if(!active.paused)return;
+   active.setAttribute("muted","");active.defaultMuted=true;active.muted=true;
+   active.setAttribute("playsinline","");active.setAttribute("webkit-playsinline","");active.autoplay=true;
+   initialPlayPending=true;initialTries++;
+   let promise;try{promise=active.play();}catch(e){promise=Promise.reject(e);}
+   Promise.resolve(promise).then(()=>{if(id===initialId)initialPlayPending=false;}).catch(err=>{
+     if(id!==initialId||playing)return;initialPlayPending=false;
+     initialDiagnostic=String(err?.name||"Playback interrupted")+" / "+trigger;updateDebug();
+     if(err?.name==="NotAllowedError"){
+       initialBlocked=true;console.warn("Muted inline playback was blocked",trigger);
+       clearTimeout(initialRetry);
+       if(initialTries<5){initialRetry=setTimeout(()=>tryFirst(id,"retry"),Math.min(1500,250*initialTries));}
+       else {clearTimeout(initialTimer);initialTimer=null;status("Automatic playback is blocked by this browser. Open in Safari or check Low Power Mode.");}
+     }else if(initialTries<5){clearTimeout(initialRetry);initialRetry=setTimeout(()=>tryFirst(id,"readiness retry"),350);}
+   });
+ }
  function beginFirst(){
    const item=playlist.reserve();
    if(!item){status("Video unavailable; reload to retry");return;}
-   const id=++initialId;
-   active.style.opacity="1";active.preload="auto";active.autoplay=true;active.muted=true;
-   active.onplaying=()=>{if(id===initialId){active.onplaying=active.onerror=null;onFirst(item);}};
-   active.onerror=()=>{if(id===initialId&&!playing){clearTimeout(initialTimer);active.onplaying=active.onerror=null;playlist.fail(item.id);beginFirst();}};
-   initialTimer=setTimeout(()=>{if(id===initialId&&!playing){active.onplaying=active.onerror=null;playlist.fail(item.id);beginFirst();}},12000);
-   active.src=item.url;
-   active.play().catch(err=>{if(id!==initialId||playing)return;console.warn("Muted autoplay",err.name);if(err.name==="NotAllowedError")status("Tap to play");});
+   const id=++initialId;clearTimeout(initialTimer);clearTimeout(initialRetry);
+   initialItem=item;initialTries=0;initialBlocked=false;initialPlayPending=false;initialDiagnostic="";
+   active.style.opacity="1";active.style.zIndex="1";active.preload="auto";active.autoplay=true;active.setAttribute("muted","");active.defaultMuted=true;active.muted=true;active.playsInline=true;
+   active.onplaying=()=>{if(id===initialId)onFirst(item);};
+   const failed=()=>{if(id===initialId&&!playing){clearTimeout(initialTimer);clearTimeout(initialRetry);active.onplaying=active.onerror=active.onloadedmetadata=active.onloadeddata=active.oncanplay=null;playlist.fail(item.id);beginFirst();}};
+   active.onerror=failed;
+   for(const event of ["loadedmetadata","loadeddata","canplay"])active["on"+event]=()=>{if(initialTries<5)tryFirst(id,event);};
+   initialTimer=setTimeout(()=>{if(id===initialId&&!playing){if(initialBlocked){status("Automatic playback is blocked by this browser. Open in Safari or check Low Power Mode.");}else if(document.hidden){initialDiagnostic="waiting for visible page";updateDebug();}else failed();}},15000);
+   active.src=item.url; active.load();
+   // Give layout/visibility and Safari's own autoplay event a chance to settle.
+   requestAnimationFrame(()=>tryFirst(id,"visible frame"));
  }
  let switching=false;
  async function change(){
@@ -185,7 +211,7 @@
  function finish(){
    const f=transition;if(!f)return;
    f.from.pause();f.from.muted=true;f.from.style.opacity="0";f.from.style.zIndex="0";f.to.style.opacity="1";f.to.style.zIndex="1";
-   active=f.to;inactive=f.from;current=f.item;playlist.played(current.id);transition=null;switching=false;pending=null;ready=false;loadingNext=false;
+   active=f.to;inactive=f.from;current=f.item;playlist.played(current.id,current.etag);transition=null;switching=false;pending=null;ready=false;loadingNext=false;
    applyMix(1);updateDebug();setTimeout(loadNext,250);
  }
  function tick(){
@@ -196,8 +222,10 @@
  }
  document.addEventListener("visibilitychange",()=>{
    if(document.hidden){if(clock!==null)cancelAnimationFrame(clock);clock=null;if(transition)finish();active.pause();}
+   else if(!playing&&initialItem){initialTries=0;initialBlocked=false;initialPlayPending=false;tryFirst(initialId,"page visible");}
    else if(playing){active.play().catch(()=>{active.muted=true;active.play().catch(()=>{});});refresh();if(clock===null)clock=requestAnimationFrame(tick);loadNext();}
  });
+ window.addEventListener("pageshow",()=>{if(!playing&&initialItem){initialTries=0;initialBlocked=false;tryFirst(initialId,"page shown");}});
  // Single tap acts immediately inside the user activation. Double tap restores
  // the previous sound setting and changes only Flow/Hold; three fingers opens info.
  if(mobile){
@@ -208,7 +236,7 @@
    stage.addEventListener("touchmove",e=>{if(button(e))return;if(e.cancelable)e.preventDefault();count(e);if(e.touches.length===1&&Math.hypot(e.touches[0].clientX-x,e.touches[0].clientY-y)>12)moved=true;},{passive:false});
    stage.addEventListener("touchend",e=>{
      if(button(e))return;if(e.cancelable)e.preventDefault();if(multi||moved||e.touches.length||performance.now()-start>350)return;
-     if(!playing){active.muted=true;active.play().catch(()=>{});}
+     if(!playing){initialTries=0;initialPlayPending=false;tryFirst(initialId,"touch");return;}
      const now=performance.now();
      if(lastTap&&now-lastTap<=300){setSound(beforeTap,false);toggleMode();lastTap=0;}
      else{beforeTap=sound;toggleSound();lastTap=now;}
@@ -217,6 +245,7 @@
  }else{
    stage.addEventListener("click",e=>{
      if(e.target.closest("button"))return;
+     if(!playing){initialTries=0;initialPlayPending=false;tryFirst(initialId,"click");return;}
      unlockAudio();desktopClicks++;clearTimeout(desktopTimer);
      if(desktopClicks===3){desktopClicks=0;document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();return;}
      desktopTimer=setTimeout(()=>{if(desktopClicks===1)toggleSound();if(desktopClicks===2)toggleMode();desktopClicks=0;},240);

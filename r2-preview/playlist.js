@@ -9,12 +9,13 @@
      this.key="HA_playlist_v1_"+format;this.storage=storage;this.random=random;this.now=now;
      this.entries=new Map();this.failed=new Map();this.pending=null;
      let d={};try{d=JSON.parse(storage.getItem(this.key)||"{}")||{};}catch{}
-     this.seen=new Set(Array.isArray(d.seen)?d.seen:[]);this.remaining=Array.isArray(d.remaining)?d.remaining:[];this.last=typeof d.last==="string"?d.last:null;
+     this.seen=new Set(Array.isArray(d.seen)?d.seen:[]);this.seenVersions=new Map(Array.isArray(d.seenVersions)?d.seenVersions:[]);this.remaining=Array.isArray(d.remaining)?d.remaining:[];this.last=typeof d.last==="string"?d.last:null;
    }
-   persist(){try{this.storage.setItem(this.key,JSON.stringify({seen:[...this.seen],remaining:this.remaining,last:this.last}));}catch{}}
+   persist(){try{this.storage.setItem(this.key,JSON.stringify({seen:[...this.seen],seenVersions:[...this.seenVersions],remaining:this.remaining,last:this.last}));}catch{}}
    refresh(items){
      const next=new Map(items.filter(x=>x&&typeof x.id==="string"&&typeof x.url==="string").map(x=>[x.id,x]));
-     this.entries=next; this.seen=new Set([...this.seen].filter(x=>next.has(x)));
+     this.entries=next; this.seen=new Set([...this.seen].filter(x=>next.has(x)&&(!this.seenVersions.has(x)||this.seenVersions.get(x)===(next.get(x).etag||""))));
+     this.seenVersions=new Map([...this.seen].map(id=>[id,next.get(id).etag||""]));
      // A replaced object (new ETag) is eligible immediately. A transient error
      // retries after a bounded cooldown on the next catalog refresh, never in a tight loop.
      this.failed=new Map([...this.failed].filter(([id,failed])=>
@@ -33,7 +34,7 @@
      if(!this.remaining.length){
        const available=[...this.entries.keys()].filter(id=>!this.failed.has(id));
        if(!available.length)return null;
-       this.seen.clear();this.remaining=shuffle(available,this.random);
+       this.seen.clear();this.seenVersions.clear();this.remaining=shuffle(available,this.random);
        if(this.remaining.length>1&&this.remaining[0]===this.last){
          const i=this.remaining.findIndex(x=>x!==this.last);
          [this.remaining[0],this.remaining[i]]=[this.remaining[i],this.remaining[0]];
@@ -43,8 +44,9 @@
      // Save a reservation as still unplayed so a reload won't lose this movie.
      this.persist();return this.entries.get(this.pending);
    }
-   played(id){
-     if(this.entries.has(id)){this.seen.add(id);this.last=id;}
+   played(id,etag){
+     const entry=this.entries.get(id);
+     if(entry&&(etag===undefined||etag===(entry.etag||""))){this.seen.add(id);this.seenVersions.set(id,entry.etag||"");this.last=id;}
      if(this.pending===id)this.pending=null;
      this.remaining=this.remaining.filter(x=>x!==id);this.persist();
    }

@@ -1,6 +1,6 @@
 // main.js for Human Analytica - extracted from index.html
 
-const APP_VERSION = 'V0.026';
+const APP_VERSION = 'V0.027';
 
 // Configuration object for timeouts and settings
 const CONFIG = {
@@ -44,94 +44,102 @@ let retryTimer = null;
 let currentFade = null;
 let clockId = null;
 
-// A companion score can be mapped by filename in VIDEO_SCORE_URLS. It is decoded
-// separately so Web Audio can mix it on iOS even when video hosts lack CORS.
-// Existing embedded-audio videos remain playable without companions.
+// Audio is always taken from the MP4 itself. Keep remote media playable
+// without CORS; do not attach Web Audio to opaque responses (it silences them).
 const AudioMixer = {
-    context: null,
-    tracks: new WeakMap(),
-    sources: new WeakMap(),
     nativeVolume: !/iPhone|iPad|iPod/.test(navigator.userAgent) &&
         !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-    ensureContext() {
-        if (this.context) return this.context;
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return null;
-        try { this.context = new AudioContextClass(); } catch (_) {}
-        return this.context;
-    },
-    unlock() {
-        if (!window.VIDEO_SCORE_URLS || !Object.keys(window.VIDEO_SCORE_URLS).length) return;
-        const context = this.ensureContext();
-        if (!context) return;
-        context.resume().then(() => {
-            if (STATE.soundEnabled && STATE.activeVideo) {
-                this.start(STATE.activeVideo);
-                if (currentFade) this.start(currentFade.next);
-                this.mix(currentFade ? Math.min(1, (performance.now() - currentFade.start) / CONFIG.timeouts.crossfade) : 1);
-            }
-        }).catch(() => {});
-    },
-    async prepare(video, url, signal) {
-        this.stop(video);
-        this.tracks.delete(video);
-        const name = url.split('/').pop().split('?')[0];
-        const score = window.VIDEO_SCORE_URLS && window.VIDEO_SCORE_URLS[name];
-        if (!score || !this.ensureContext()) return;
-        try {
-            const scoreURL = new URL(score, location.href);
-            const response = await fetch(scoreURL, {signal});
-            if (!response.ok) throw new Error('Score unavailable');
-            const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
-            if (!signal.aborted && video.src === url) this.tracks.set(video, buffer);
-        } catch (_) { /* Existing audio is preferred over silence if a score cannot load. */ }
-    },
-    stop(video) {
-        const s = this.sources.get(video);
-        if (s) {
-            try { s.source.stop(); } catch (_) {}
-            s.source.disconnect();
-            s.gain.disconnect();
-            this.sources.delete(video);
-        }
-    },
-    start(video) {
-        const c = this.context, b = this.tracks.get(video);
-        if (!c || c.state !== 'running' || !b || this.sources.has(video)) return;
-        const source = c.createBufferSource(), gain = c.createGain();
-        source.buffer = b; source.loop = true; gain.gain.value = 0;
-        source.connect(gain); gain.connect(c.destination);
-        source.start(0, (video.currentTime % b.duration + b.duration) % b.duration);
-        this.sources.set(video, {source, gain});
-    },
+    unlock() {},
+    start() {},
+    stop() {},
     apply(video, level, active) {
-        const separate = this.sources.get(video);
-        if (separate) {
-            video.muted = true;
-            separate.gain.gain.value = STATE.soundEnabled ? level : 0;
-        } else if (this.nativeVolume) {
-            video.volume = STATE.soundEnabled ? Math.max(0, Math.min(1, level)) : 0;
-            video.muted = !STATE.soundEnabled;
-        } else {
-            // Mobile Safari cannot reliably set embedded-video volume. Never play
-            // two full-volume tracks: hand off the embedded track at midpoint.
-            video.muted = !STATE.soundEnabled || !active;
+        if (!video) return;
+        if (this.nativeVolume) {
+            const gain = STATE.soundEnabled ? Math.max(0, Math.min(1, level)) : 0;
+            if (Math.abs(video.volume - gain) > .002) video.volume = gain;
         }
+        const mute = !STATE.soundEnabled || (!this.nativeVolume && !active);
+        if (video.muted !== mute) video.muted = mute;
     },
     mix(progress) {
         if (currentFade) {
-            const a = Math.cos(progress * Math.PI / 2), b = Math.sin(progress * Math.PI / 2);
-            this.apply(currentFade.previous, a, progress < .5);
-            this.apply(currentFade.next, b, progress >= .5);
-        } else if (STATE.activeVideo) {
+            this.apply(currentFade.previous, Math.cos(progress * Math.PI / 2), progress < .5);
+            this.apply(currentFade.next, Math.sin(progress * Math.PI / 2), progress >= .5);
+        } else {
             this.apply(STATE.activeVideo, 1, true);
-            if (STATE.inactiveVideo) {
-                STATE.inactiveVideo.muted = true;
-                this.stop(STATE.inactiveVideo);
-            }
+            if (STATE.inactiveVideo) STATE.inactiveVideo.muted = true;
         }
     }
 };
+let nextPreloadTimer = null;
+function scheduleNextPreload(first = false) {
+    clearTimeout(nextPreloadTimer);
+    // Give the visible movie a head start on constrained cellular networks.
+    const delay = first && isMobile() ? 1200 : 0;
+    nextPreloadTimer = setTimeout(() => {
+        if (document.hidden) return;
+        VideoManager.preloadFlowVideo(VideoManager.getSequentialIndex(STATE.currentVideoIndex));
+    }, delay);
+}
+function startFirstVideo(index) {
+    clearTimeout(retryTimer);
+    if (preloadCleanup) preloadCleanup();
+    if (index === null || !STATE.videoList[index]) return VideoManager.showSequenceUnavailable();
+    const target = STATE.activeVideo;
+    const id = ++STATE.preloadRequestId;
+    let timer;
+    const cleanup = () => {
+        clearTimeout(timer);
+        target.removeEventListener('playing', ready);
+        target.removeEventListener('error', failed);
+        if (preloadCleanup === cleanup) preloadCleanup = null;
+    };
+    const failed = () => {
+        if (id !== STATE.preloadRequestId) return;
+        cleanup();
+        const tries = (videoFailures.get(index) || 0) + 1;
+        videoFailures.set(index, tries);
+        if (tries >= VIDEO_RETRY_LIMIT) STATE.failedVideoIndexes.add(index);
+        target.pause(); target.removeAttribute('src'); target.load();
+        retryTimer = setTimeout(() => startFirstVideo(tries < VIDEO_RETRY_LIMIT ? index :
+            VideoManager.getSequentialIndex(index)), 300);
+    };
+    const ready = () => {
+        if (id !== STATE.preloadRequestId) return;
+        cleanup();
+        videoFailures.delete(index);
+        STATE.currentVideoIndex = index;
+        STATE.videoLoadCount++;
+        STATE.isPlaying = true;
+        AudioMixer.mix(1);
+        ELEMENTS.loading.classList.remove('show');
+        ELEMENTS.loading.setAttribute('aria-hidden', 'true');
+        if (STATE.infoVisible) updateDeviceInfoContent();
+        if (clockId === null) clockId = requestAnimationFrame(renderClock);
+        scheduleNextPreload(true);
+    };
+    preloadCleanup = cleanup;
+    // Start the first visible element directly, rather than waiting for an
+    // invisible preloader's canplay event before asking Safari to play.
+    target.style.transition = 'none';
+    target.style.opacity = '1';
+    target.style.zIndex = '2';
+    STATE.inactiveVideo.style.opacity = '0';
+    target.preload = 'auto';
+    target.autoplay = true;
+    target.loop = true;
+    target.muted = true;
+    target.addEventListener('playing', ready, {once:true});
+    target.addEventListener('error', failed, {once:true});
+    timer = setTimeout(failed, PRELOAD_DEADLINE);
+    target.src = STATE.videoList[index];
+    target.play().catch(() => {
+        if (id !== STATE.preloadRequestId || STATE.currentVideoIndex >= 0) return;
+        ELEMENTS.loading.querySelector('.text').textContent = 'Tap to play';
+        ELEMENTS.loading.classList.add('show');
+        ELEMENTS.loading.setAttribute('aria-hidden', 'false');
+    });
+}
 
 VideoManager.getSequentialIndex = function (fromIndex) {
     const length = STATE.videoList.length;
@@ -154,7 +162,7 @@ VideoManager.startFlow = function () {
     const latest = (window.VIDEO_URLS?.startVideo || 0) - 1;
     const initial = window.VIDEO_URLS?.strategy === 'lastFirst' && indexes.includes(latest)
         ? latest : indexes[Math.floor(Math.random() * indexes.length)];
-    VideoManager.preloadFlowVideo(initial, true);
+    startFirstVideo(initial);
 };
 VideoManager.preloadFlowVideo = function (index, isInitial = false) {
     clearTimeout(retryTimer);
@@ -164,7 +172,6 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
     const target = STATE.inactiveVideo;
     const url = STATE.videoList[index];
     const id = ++STATE.preloadRequestId;
-    const controller = new AbortController();
     STATE.nextVideoIndex = index;
     STATE.nextVideoReady = false;
     AudioMixer.stop(target);
@@ -179,7 +186,6 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
         clearTimeout(timer);
         target.removeEventListener('canplay', ready);
         target.removeEventListener('error', failed);
-        controller.abort();
         if (preloadCleanup === cleanup) preloadCleanup = null;
     };
     const failed = () => {
@@ -194,18 +200,13 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
         const candidate = tries < VIDEO_RETRY_LIMIT ? index : VideoManager.getSequentialIndex(index);
         retryTimer = setTimeout(() => VideoManager.preloadFlowVideo(candidate, isInitial), tries * 500);
     };
-    const ready = async () => {
+    const ready = () => {
         if (id !== STATE.preloadRequestId) return;
         clearTimeout(timer);
         target.removeEventListener('canplay', ready);
         target.removeEventListener('error', failed);
         target.pause();
         target.currentTime = 0;
-        // A missing/slow companion may not block the picture. Only mapped audio is requested.
-        const audioDeadline = setTimeout(() => controller.abort(), 2500);
-        await AudioMixer.prepare(target, target.src, controller.signal);
-        clearTimeout(audioDeadline);
-        if (id !== STATE.preloadRequestId) return;
         STATE.nextVideoReady = true;
         videoFailures.delete(index);
         if (isInitial) VideoManager.crossfadeToPreparedVideo(true);
@@ -214,6 +215,7 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
     target.addEventListener('canplay', ready, {once:true});
     target.addEventListener('error', failed, {once:true});
     timer = setTimeout(failed, PRELOAD_DEADLINE);
+    target.autoplay = false;
     target.src = url;
     target.load();
 };
@@ -285,7 +287,7 @@ function finishFade() {
     ELEMENTS.loading.setAttribute('aria-hidden','true');
     if (STATE.videoLoadCount === 1) updateNotificationText();
     if (STATE.infoVisible) updateDeviceInfoContent();
-    VideoManager.preloadFlowVideo(VideoManager.getSequentialIndex(STATE.currentVideoIndex));
+    scheduleNextPreload();
 }
 function renderClock() {
     clockId = null;
@@ -325,29 +327,29 @@ VideoManager.handleFlowEnded = function (event) {
     }
 };
 VideoManager.toggleFlowHold = function () {
-    if (STATE.currentVideoIndex < 0) return;
     STATE.mode = STATE.mode === 'flow' ? 'hold' : 'flow';
     STATE.currentCycleComplete = false;
-    STATE.activeVideo.loop = true;
+    if (STATE.activeVideo) STATE.activeVideo.loop = true;
     showModeNotification();
 };
-VideoManager.toggleMute = function () {
-    if (STATE.currentVideoIndex < 0) return;
-    STATE.soundEnabled = !STATE.soundEnabled;
-    AudioMixer.unlock();
-    if (STATE.soundEnabled) {
-        AudioMixer.start(STATE.activeVideo);
-        if (currentFade) AudioMixer.start(currentFade.next);
-    }
+VideoManager.setSound = function (enabled, notify = true) {
+    STATE.soundEnabled = enabled;
     AudioMixer.mix(currentFade ? Math.min(1, (performance.now() - currentFade.start) / CONFIG.timeouts.crossfade) : 1);
     const target = currentFade?.next || STATE.activeVideo;
-    if (target.paused) target.play().catch(() => {
-        STATE.soundEnabled = false;
-        AudioMixer.mix(1);
-        showSoundNotification();
-    });
-    showSoundNotification();
+    // A direct touchend call preserves the browser's user activation.
+    if (target && target.src && (target.paused || enabled)) {
+        target.play().catch(() => {
+            if (STATE.soundEnabled === enabled && enabled) {
+                STATE.soundEnabled = false;
+                AudioMixer.mix(1);
+                if (target.paused) target.play().catch(() => {});
+                showSoundNotification();
+            }
+        });
+    }
+    if (notify) showSoundNotification();
 };
+VideoManager.toggleMute = function () { VideoManager.setSound(!STATE.soundEnabled); };
 VideoManager.transitionToNext = function () {
     if (STATE.mode === 'flow' && STATE.nextVideoReady) VideoManager.crossfadeToPreparedVideo();
 };
@@ -528,7 +530,8 @@ function setupWindowHandlers() {
                     AudioMixer.mix(1);
                 }).catch(() => {});
             }
-            if (clockId === null) clockId = requestAnimationFrame(renderClock);
+            if (STATE.currentVideoIndex >= 0 && clockId === null) clockId = requestAnimationFrame(renderClock);
+            if (STATE.currentVideoIndex >= 0 && !STATE.nextVideoReady && !preloadCleanup) scheduleNextPreload();
         }
     });
     document.addEventListener('fullscreenchange', () => {
@@ -616,84 +619,54 @@ function setupVideoContainerHandlers() {
 
 function setupTouchHandlers() {
     const videoContainer = ELEMENTS.videoContainer;
-    let tapCount = 0;
-    let tapTimer = null;
-    let touchStartTime = 0;
-    let gestureStartTime = 0;
-    let maxFingers = 0;
-    let gestureTimer = null;
-    let gestureInProgress = false;
-    let multiFingerGesture = false; // Track if this was a multi-finger gesture
-
+    let lastTap = 0, soundBeforeTap = false, touchStart = 0, startX = 0, startY = 0;
+    let multi = false, moved = false, infoTriggered = false;
+    const controls = (e) => e.target.closest('#next-button, #human-analytica-button');
+    function checkFingers(e) {
+        if (e.touches.length > 1) multi = true;
+        if (e.touches.length >= 3 && !infoTriggered) {
+            infoTriggered = true;
+            lastTap = 0;
+            toggleDeviceInfo();
+        }
+    }
     videoContainer.addEventListener('touchstart', (e) => {
-        if (e.target.closest('#next-button') || e.target.closest('#human-analytica-button')) return;
-        e.preventDefault();
-        const fingers = e.touches.length;
-
-        // Reset multi-finger flag at start of new gesture
-        if (!gestureInProgress) {
-            multiFingerGesture = false;
-            gestureInProgress = true;
-            gestureStartTime = Date.now();
-            maxFingers = fingers;
-            clearTimeout(gestureTimer);
-            gestureTimer = setTimeout(() => {
-                if (maxFingers >= 3) {
-                    LOGGER.user('3+ finger gesture detected');
-                    multiFingerGesture = true; // Mark as multi-finger gesture
-                    toggleDeviceInfo();
-                }
-                gestureInProgress = false;
-                maxFingers = 0;
-            }, CONFIG.timeouts.gestureDetection);
+        if (controls(e)) return;
+        if (e.cancelable) e.preventDefault();
+        if (e.touches.length === 1) {
+            multi = moved = infoTriggered = false;
+            touchStart = performance.now();
+            startX = e.touches[0].clientX; startY = e.touches[0].clientY;
         }
-        if (fingers > maxFingers) {
-            maxFingers = fingers;
-            if (fingers >= 3) {
-                multiFingerGesture = true; // Mark as multi-finger as soon as 3+ fingers detected
-            }
-        }
-        touchStartTime = Date.now();
-    });
+        checkFingers(e);
+    }, {passive:false});
     videoContainer.addEventListener('touchmove', (e) => {
-        e.preventDefault();
-        const fingers = e.touches.length;
-        if (fingers > maxFingers) {
-            maxFingers = fingers;
-            if (fingers >= 3) {
-                multiFingerGesture = true; // Mark as multi-finger during move
-            }
-        }
-    });
+        if (controls(e)) return;
+        if (e.cancelable) e.preventDefault();
+        checkFingers(e);
+        if (e.touches.length === 1 &&
+            Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 12) moved = true;
+    }, {passive:false});
     videoContainer.addEventListener('touchend', (e) => {
-        if (e.target.closest('#next-button') || e.target.closest('#human-analytica-button')) return;
-        e.preventDefault();
-
-        // Skip tap detection if this was a multi-finger gesture
-        if (multiFingerGesture) {
-            LOGGER.debug('Skipping tap detection - multi-finger gesture detected');
-            return;
+        if (controls(e)) return;
+        if (e.cancelable) e.preventDefault();
+        if (multi || moved || e.touches.length || e.changedTouches.length !== 1) return;
+        const now = performance.now();
+        if (now - touchStart > 350) return;
+        if (lastTap && now - lastTap <= CONFIG.timeouts.clickDelay) {
+            // Restore the pre-gesture sound setting; double tap changes only mode.
+            VideoManager.setSound(soundBeforeTap, false);
+            VideoManager.toggleFlowHold();
+            lastTap = 0;
+        } else {
+            soundBeforeTap = STATE.soundEnabled;
+            VideoManager.toggleMute();
+            lastTap = now;
         }
-
-        AudioMixer.unlock();
-        const currentTime = Date.now();
-        const tapDuration = currentTime - touchStartTime;
-        if (tapDuration < CONFIG.timeouts.tapDuration && e.changedTouches.length === 1) {
-            tapCount++;
-            if (tapCount === 1) {
-                tapTimer = setTimeout(() => {
-                    LOGGER.user('Single tap detected - toggle mute');
-                    VideoManager.toggleMute();
-                    tapCount = 0;
-                }, CONFIG.timeouts.clickDelay);
-            } else if (tapCount === 2) {
-                clearTimeout(tapTimer);
-                LOGGER.user('Double tap detected - toggle Flow/Hold');
-                VideoManager.toggleFlowHold();
-                tapCount = 0;
-            }
-        }
-    });
+    }, {passive:false});
+    videoContainer.addEventListener('touchcancel', () => {
+        multi = true; lastTap = 0; infoTriggered = false;
+    }, {passive:true});
 }
 
 function setupKeyboardHandlers() {
@@ -862,7 +835,7 @@ function showSoundNotification() {
                 ELEMENTS.humanAnalyticaButton.classList.remove('show');
             }
         }, CONFIG.timeouts.ui);
-    }, 350); // 350ms delay - longer than clickDelay to avoid flash during triple-click
+    }, mobile ? 0 : 350);
 }
 
 function setDeviceInfoVisibility(show) {
@@ -978,7 +951,6 @@ function init() {
     STATE.activeVideo.loop = true;
     STATE.inactiveVideo.loop = true;
     document.documentElement.dataset.platform = isMobile() ? 'mobile' : 'desktop';
-    if (clockId === null) clockId = requestAnimationFrame(renderClock);
 
     // Set up event handlers
     setupEventHandlers();
@@ -1001,7 +973,7 @@ function init() {
 
             // Show initial notification after a brief delay
             setTimeout(() => {
-                showInitialNotification();
+                if (!TIMEOUTS.notification) showInitialNotification();
             }, 1000);
         } else {
             LOGGER.warn(`No ${deviceType} video URLs found in window.VIDEO_URLS`);
@@ -1015,7 +987,7 @@ function init() {
 
             // Show initial notification after a brief delay
             setTimeout(() => {
-                showInitialNotification();
+                if (!TIMEOUTS.notification) showInitialNotification();
             }, 1000);
         } else {
             LOGGER.error('No video URLs found');

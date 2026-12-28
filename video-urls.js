@@ -162,8 +162,6 @@ function initializeVideoSystem() {
 
 // Initialize the video system
 window.VIDEO_URLS = initializeVideoSystem();
-// Optional separately hosted, original per-film score URLs. No extra media is requested unless mapped.
-window.VIDEO_SCORE_URLS = window.VIDEO_SCORE_URLS || {};
 
 // Enhanced error handling and URL validation for Dreams and Poems v024
 window.VIDEO_ERROR_HANDLER = {

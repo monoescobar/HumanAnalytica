@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.034-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.035-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const $=id=>document.getElementById(id), videos=[$("video"),$("video2")], stage=$("video-container"), notification=$("sound-notification"), loading=$("loading"), info=$("info-area"), debug=$("device-info"), infoButton=$("next-button"), artistButton=$("human-analytica-button");
@@ -204,7 +204,7 @@
    active.pause();active.removeAttribute("src");active.load();active.autoplay=false;
    status("Loading artwork");
    try{
-     const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.034");
+     const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.035");
      canvasPlayer=new CanvasMotionPlayer({mobile,stage,reserve:async()=>{if(Date.now()-refreshAt>=60000)await refresh();return playlist.reserve();},onFirst:o=>{canvasBooting=false;playing=true;current=o;initialItem=null;playlist.played(o.id,o.etag);hideStatus();updateDebug();},onChanged:o=>{current=o;playlist.played(o.id,o.etag);updateDebug();},onSkip:o=>{playlist.fail(o.id);},onError:e=>{console.warn("Canvas playback",e.message);canvasPlayer=null;playing=false;canvasBooting=false;status("Animation unavailable. Tap to start video.");beginFirst();}});
      await canvasPlayer.start(item);
    }catch(e){console.warn("Canvas startup",e.message);canvasPlayer?.stop();canvasPlayer=null;canvasBooting=false;playing=false;initialItem=null;status("Animation unavailable. Tap to start video.");beginFirst();}

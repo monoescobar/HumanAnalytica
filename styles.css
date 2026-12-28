@@ -409,3 +409,7 @@ html[data-platform="mobile"] #human-analytica-button {
 @media (max-width:520px) {
  #next-button,#human-analytica-button {max-width:calc((100vw - 60px) / 2)!important;min-width:0!important;width:auto!important;padding-inline:16px;}
 }
+
+/* Same portrait lock as native videos; no horizontal reflow on phones. */
+@media (orientation:landscape){html[data-platform="mobile"] #ha-motion-canvas{width:min(100vw,calc(100dvh * 9 / 16))!important;height:100dvh!important;left:50%!important;right:auto!important;transform:translateX(-50%);object-fit:contain!important;}}
+#sound-notification,#loading,#next-button,#human-analytica-button,#info-area,#device-info{z-index:10;}

@@ -389,19 +389,3 @@ video,
     min-width: 232px;
     max-width: 232px;
 }
-
-/* Orientation-only change: keep the proven playback engine and its original controls. */
-body, #video-container { height: 100vh; height: 100dvh; }
-@media (orientation: landscape) {
-  html[data-platform="mobile"] #video-container video {
-    width: min(100vw, calc(100dvh * 9 / 16)); height: 100vh; height: 100dvh;
-    left: 50%; transform: translateX(-50%); object-fit: contain;
-  }
-}
-@media (max-width: 520px) {
-  #next-button, #human-analytica-button {
-    max-width: calc((100vw - 60px) / 2) !important;
-    min-width: 0 !important; width: auto !important;
-    padding-inline: 16px;
-  }
-}

@@ -1,6 +1,6 @@
 // main.js for Human Analytica - extracted from index.html
 
-const APP_VERSION = 'V0.029';
+const APP_VERSION = 'V0.025';
 
 // Configuration object for timeouts and settings
 const CONFIG = {
@@ -29,7 +29,7 @@ const LOGGER = {
 
 // Utility function to detect mobile devices
 function isMobile() {
-    return window.VIDEO_URLS?.currentPlatform === 'mobile';
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
 }
 
 const VideoManager = {};
@@ -248,28 +248,19 @@ VideoManager.showSequenceUnavailable = function () {
     ELEMENTS.loading.setAttribute('aria-hidden', 'false');
 };
 
-// The mobile catalog contains files with variable startup performance.
-// These actual file numbers were checked via HTTP range metadata: the MP4
-// playback index (moov) precedes media, so browsers can start without tail seeks.
-const MOBILE_FAST_START_NUMBERS = [2, 3, 4, 5, 6, 7, 16, 25];
-// Verified HTTP 404 twice. Preserve their numbered slots and catalog count;
-// bypass them in the sequence until the source files have been restored.
-const MOBILE_MISSING_NUMBERS = [9, 15, 18, 20, 21];
-function fastStartIndexes() {
-    if (!isMobile()) return [];
-    return MOBILE_FAST_START_NUMBERS.map(n => n-1).filter(i =>
-        STATE.videoList[i] && !STATE.failedVideoIndexes.has(i));
-}
 VideoManager.startFlow = function () {
     const availableIndexes = STATE.videoList
         .map((_, index) => index)
         .filter(index => !STATE.failedVideoIndexes.has(index));
-    if (!availableIndexes.length) return VideoManager.showSequenceUnavailable();
-    const preferred = fastStartIndexes();
-    const pool = preferred.length ? preferred : availableIndexes;
-    const initialIndex = pool[Math.floor(Math.random() * pool.length)];
-    LOGGER.video(`Starting Flow at video ${initialIndex + 1}/${STATE.videoList.length}`);
-    VideoManager.preloadFlowVideo(initialIndex, true);
+
+    if (!availableIndexes.length) {
+        VideoManager.showSequenceUnavailable();
+        return;
+    }
+
+    const randomIndex = availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
+    LOGGER.video(`Starting Flow at random video ${randomIndex + 1}/${STATE.videoList.length}`);
+    VideoManager.preloadFlowVideo(randomIndex, true);
 };
 
 VideoManager.preloadFlowVideo = function (index, isInitial = false) {
@@ -286,10 +277,8 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
     STATE.nextVideoReady = false;
     targetVideo.loop = false;
     targetVideo.muted = STATE.activeVideo ? STATE.activeVideo.muted : true;
-    let initialDeadline;
 
     const handleVideoLoad = () => {
-        clearTimeout(initialDeadline);
         targetVideo.removeEventListener('error', handleVideoError);
         if (requestId !== STATE.preloadRequestId) return;
 
@@ -304,8 +293,6 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
     };
 
     const handleVideoError = () => {
-        clearTimeout(initialDeadline);
-        targetVideo.removeEventListener('error', handleVideoError);
         targetVideo.removeEventListener('loadeddata', handleVideoLoad);
         if (requestId !== STATE.preloadRequestId) return;
 
@@ -315,14 +302,12 @@ VideoManager.preloadFlowVideo = function (index, isInitial = false) {
         targetVideo.removeAttribute('src');
         targetVideo.load();
 
-        const fast = isInitial ? fastStartIndexes() : [];
-        const replacementIndex = fast.length ? fast[Math.floor(Math.random()*fast.length)] : VideoManager.getSequentialIndex(index);
+        const replacementIndex = VideoManager.getSequentialIndex(index);
         setTimeout(() => VideoManager.preloadFlowVideo(replacementIndex, isInitial), 250);
     };
 
     targetVideo.addEventListener('loadeddata', handleVideoLoad, { once: true });
     targetVideo.addEventListener('error', handleVideoError, { once: true });
-    if (isInitial && isMobile()) initialDeadline = setTimeout(handleVideoError, 8000);
     targetVideo.src = videoUrl;
     targetVideo.load();
 };
@@ -989,9 +974,6 @@ if (!isMobile()) {
 }
 
 function init() {
-    if (STATE.initialized) return;
-    STATE.initialized = true;
-    document.documentElement.dataset.platform = isMobile() ? 'mobile' : 'desktop';
     LOGGER.system('Initializing application...');
 
     // Set up video references
@@ -1018,7 +1000,6 @@ function init() {
 
         if (videoUrls && videoUrls.length > 0) {
             STATE.videoList = videoUrls;
-            if (isMobile()) MOBILE_MISSING_NUMBERS.forEach(n => STATE.failedVideoIndexes.add(n-1));
             LOGGER.system(`Loaded ${STATE.videoList.length} ${deviceType} videos`);
 
             // Start randomly, then continue in numbered order.
@@ -1035,7 +1016,6 @@ function init() {
         LOGGER.warn('window.VIDEO_URLS not found, checking for legacy videoUrls');
         if (typeof videoUrls !== 'undefined' && videoUrls.length > 0) {
             STATE.videoList = videoUrls;
-            if (isMobile()) MOBILE_MISSING_NUMBERS.forEach(n => STATE.failedVideoIndexes.add(n-1));
             LOGGER.system(`Loaded ${STATE.videoList.length} videos from legacy videoUrls`);
             VideoManager.startFlow();
 

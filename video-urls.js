@@ -69,14 +69,14 @@ const VIDEO_COUNT_MANAGER = {
     // Get stored count for platform
     getStoredCount(platform) {
         const key = this.keys[platform];
-        let stored = null; try { stored = localStorage.getItem(key); } catch (_) {}
+        const stored = localStorage.getItem(key);
         return stored ? parseInt(stored, 10) : null;
     },
 
     // Save count for platform
     saveCount(platform, count) {
         const key = this.keys[platform];
-        try { localStorage.setItem(key, count.toString()); } catch (_) {}
+        localStorage.setItem(key, count.toString());
         console.log(`📁 Saved ${platform} count: ${count} (key: ${key})`);
     },
 
@@ -138,9 +138,7 @@ function generateVideoUrls(platform) {
 // Generate the video URL arrays dynamically with localStorage strategy
 function initializeVideoSystem() {
     // Detect platform
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
-        (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1024) || window.innerWidth <= 768;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
     const platform = isMobile ? 'mobile' : 'desktop';
 
     // Process video count and get strategy

@@ -389,3 +389,35 @@ video,
     min-width: 232px;
     max-width: 232px;
 }
+
+body, #video-container { height:100vh;height:100dvh; }
+#video-container video { transition:opacity 500ms linear;background:#000; }
+html[data-platform="mobile"] #video-container { touch-action:none; }
+@media (orientation:landscape) {
+  html[data-platform="mobile"] #video-container video {
+    width:min(100vw,calc(100dvh * 9 / 16));height:100vh;height:100dvh;left:50%;transform:translateX(-50%);object-fit:contain;
+  }
+}
+html[data-platform="mobile"] #sound-notification,
+html[data-platform="mobile"] #device-info,
+html[data-platform="mobile"] #loading,
+html[data-platform="mobile"] #next-button,
+html[data-platform="mobile"] #human-analytica-button {
+  transition:opacity 100ms ease-out,transform 100ms ease-out;
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.55);
+}
+@media (max-width:520px) {
+ #next-button,#human-analytica-button {max-width:calc((100vw - 60px) / 2)!important;min-width:0!important;width:auto!important;padding-inline:16px;}
+}
+
+/* Same portrait lock as native videos; no horizontal reflow on phones. */
+@media (orientation:landscape){html[data-platform="mobile"] #ha-motion-canvas{width:min(100vw,calc(100dvh * 9 / 16))!important;height:100dvh!important;left:50%!important;right:auto!important;transform:translateX(-50%);object-fit:contain!important;}}
+#sound-notification,#loading,#next-button,#human-analytica-button,#info-area,#device-info{z-index:10;}
+
+#loading.manual-start {pointer-events:auto;max-width: min(78vw,380px);color:#d0d0d0;text-align:center;}
+#start-artwork:not([hidden]){display:block;margin:16px auto 0;padding:12px 20px;border:1px solid #aaa;border-radius:4px;background:#151515;color:white;font:inherit;cursor:pointer;touch-action:manipulation;}
+#start-artwork[hidden]{display:none;}
+
+#motion-toggle[hidden]{display:none;}
+#motion-toggle:not([hidden]){display:inline-block;margin:0 0 18px;padding:8px 12px;color:#eee;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:4px;font:13px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;}
+@media(prefers-reduced-motion:reduce){#loading,#sound-notification,#next-button,#human-analytica-button,#info-area,#device-info{transition:none!important;animation:none!important;}}

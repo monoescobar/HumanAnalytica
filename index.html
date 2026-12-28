@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description"
         content="Human Analytica is a multimedia art series exploring the subtle, deeply unsettling dynamics of human interaction through AI-generated moving images.">
+    <link rel="preconnect" href="https://humananalytica-media.caeroa.workers.dev" crossorigin>
     <meta name="theme-color" content="#000000">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Human Analytica">
@@ -20,7 +21,7 @@
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512x512.png">
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192x192.png">
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512x512.png">
-    <link rel="stylesheet" href="styles.css?v=0.031">
+    <link rel="stylesheet" href="styles.css?v=0.032">
 </head>
 
 <body>
@@ -29,8 +30,8 @@
     </div>
 
     <div id="video-container">
-        <video id="video" autoplay muted playsinline crossorigin="anonymous" preload="auto"></video>
-        <video id="video2" muted playsinline crossorigin="anonymous" preload="none" style="opacity: 0;"></video>
+        <video id="video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" preload="auto"></video>
+        <video id="video2" muted playsinline webkit-playsinline crossorigin="anonymous" preload="none" style="opacity: 0;"></video>
 
         <div id="sound-notification" role="status" aria-live="polite" aria-hidden="true">
             <span class="text">Sound Off</span>
@@ -81,9 +82,9 @@
     </div>
 
     <!-- Load video URLs -->
-    <script src="media-config.js?v=0.031"></script>
-    <script src="playlist.js?v=0.031"></script>
-    <script src="main.js?v=0.031"></script>
+    <script src="media-config.js?v=0.032"></script>
+    <script src="playlist.js?v=0.032"></script>
+    <script src="main.js?v=0.032"></script>
 </body>
 
 </html>

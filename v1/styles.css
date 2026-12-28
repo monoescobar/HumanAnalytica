@@ -1,0 +1,423 @@
+/* styles.css for Human Analytica - extracted from index.html */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #000;
+    overflow: hidden;
+    height: 100vh;
+    font-family: Arial, sans-serif;
+}
+
+button {
+    border: 0;
+    font: inherit;
+}
+
+#video-container {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+}
+
+video,
+#video2 {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.8s ease-in-out;
+}
+
+#controls {
+    display: none;
+}
+
+#device-info {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    color: #606060;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: translateY(10px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+#device-info.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+#sound-notification {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.35);
+    color: #606060;
+    padding: 20px 30px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: translate(-50%, -40%) scale(0.95);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    min-width: 140px;
+}
+
+@media screen and (max-width: 768px) {
+    #sound-notification {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 1000;
+        min-width: 140px;
+        max-width: 200px;
+        width: auto;
+        padding: 20px 30px;
+    }
+}
+
+#sound-notification.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#sound-notification .text {
+    color: #606060;
+    text-align: center;
+}
+
+#loading {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.35);
+    color: #606060;
+    padding: 20px 30px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: translate(-50%, -40%) scale(0.95);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    min-width: 200px;
+}
+
+@media screen and (max-width: 768px) {
+    #loading {
+        min-width: 280px;
+        max-width: 320px;
+        width: 80vw;
+        padding: 25px 40px;
+    }
+}
+
+#loading.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#next-button {
+    position: fixed;
+    bottom: env(safe-area-inset-bottom, 20px);
+    bottom: max(env(safe-area-inset-bottom), 20px);
+    right: env(safe-area-inset-right, 20px);
+    right: max(env(safe-area-inset-right), 20px);
+    color: #606060;
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 20px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: translateY(20px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    height: 60px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#human-analytica-button {
+    position: fixed;
+    bottom: env(safe-area-inset-bottom, 20px);
+    bottom: max(env(safe-area-inset-bottom), 20px);
+    left: env(safe-area-inset-left, 20px);
+    left: max(env(safe-area-inset-left), 20px);
+    color: #606060;
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 20px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: translateY(20px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    height: 60px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+@media screen and (max-width: 768px) {
+    #next-button {
+        bottom: max(env(safe-area-inset-bottom, 0px) + 20px, 20px);
+        right: max(env(safe-area-inset-right, 0px) + 20px, 20px);
+    }
+
+    #human-analytica-button {
+        bottom: max(env(safe-area-inset-bottom, 0px) + 20px, 20px);
+        left: max(env(safe-area-inset-left, 0px) + 20px, 20px);
+    }
+}
+
+#next-button.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+#human-analytica-button.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+#next-button:hover {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+#human-analytica-button:hover {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+#next-button:focus-visible,
+#human-analytica-button:focus-visible {
+    outline: 2px solid #b3b3b3;
+    outline-offset: 3px;
+}
+
+#video-container video {
+    transition: opacity 0.5s ease;
+}
+
+#info-area {
+    position: fixed;
+    top: env(safe-area-inset-top, 20px);
+    top: max(env(safe-area-inset-top), 20px);
+    bottom: env(safe-area-inset-bottom, 20px);
+    bottom: max(env(safe-area-inset-bottom), 20px);
+    left: env(safe-area-inset-left, 20px);
+    left: max(env(safe-area-inset-left), 20px);
+    right: env(safe-area-inset-right, 20px);
+    right: max(env(safe-area-inset-right), 20px);
+    color: #d0d0d0;
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.58);
+    border-radius: 12px;
+    font-size: 28px;
+    font-weight: 700;
+    z-index: 3000;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+    transform: scale(0.98);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    padding: 40px;
+    overflow-y: auto;
+    cursor: pointer;
+}
+
+@media screen and (max-width: 768px) {
+    #info-area {
+        top: max(env(safe-area-inset-top, 0px) + 20px, 20px);
+        bottom: max(env(safe-area-inset-bottom, 0px) + 20px, 20px);
+        left: max(env(safe-area-inset-left, 0px) + 20px, 20px);
+        right: max(env(safe-area-inset-right, 0px) + 20px, 20px);
+        padding: 30px 25px;
+        color: #606060;
+        font-size: 17px;
+    }
+}
+
+#info-area.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+}
+
+#info-area h2 {
+    margin-bottom: 20px;
+    color: #e0e0e0;
+    font-size: 36px;
+    font-weight: 600;
+}
+
+#info-area p {
+    margin-bottom: 15px;
+    line-height: 1.6;
+    color: #d0d0d0;
+}
+
+#info-area .close-hint {
+    position: absolute;
+    top: 20px;
+    right: 25px;
+    font-size: 14px;
+    color: #c4c4c4;
+    opacity: 0.7;
+}
+
+#info-close-hint {
+    display: block;
+}
+
+#fullscreen-hint {
+    display: none !important;
+}
+
+#info-area .desktop-content {
+    display: block;
+}
+
+#info-area .mobile-content {
+    display: none;
+}
+
+@media screen and (max-width: 768px) {
+    #device-info {
+        color: #B3B3B3;
+    }
+
+    #sound-notification {
+        color: #B3B3B3;
+    }
+
+    #sound-notification .text {
+        color: #B3B3B3;
+    }
+
+    #loading {
+        color: #B3B3B3;
+    }
+
+    #next-button {
+        color: #B3B3B3;
+    }
+
+    #human-analytica-button {
+        color: #B3B3B3;
+    }
+
+    #info-area h2 {
+        color: #E0E0E0;
+    }
+
+    #info-area p {
+        color: #D0D0D0;
+    }
+
+    #info-area .close-hint {
+        color: #C4C4C4;
+    }
+
+    #info-area .desktop-content {
+        display: none;
+    }
+
+    #info-area .mobile-content {
+        display: block;
+    }
+
+    #info-close-hint {
+        font-size: 12px;
+    }
+}
+
+#next-button,
+#human-analytica-button {
+    width: 232px;
+    min-width: 232px;
+    max-width: 232px;
+}
+
+body, #video-container { height:100vh;height:100dvh; }
+#video-container video { transition:opacity 500ms linear;background:#000; }
+html[data-platform="mobile"] #video-container { touch-action:none; }
+@media (orientation:landscape) {
+  html[data-platform="mobile"] #video-container video {
+    width:min(100vw,calc(100dvh * 9 / 16));height:100vh;height:100dvh;left:50%;transform:translateX(-50%);object-fit:contain;
+  }
+}
+html[data-platform="mobile"] #sound-notification,
+html[data-platform="mobile"] #device-info,
+html[data-platform="mobile"] #loading,
+html[data-platform="mobile"] #next-button,
+html[data-platform="mobile"] #human-analytica-button {
+  transition:opacity 100ms ease-out,transform 100ms ease-out;
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.55);
+}
+@media (max-width:520px) {
+ #next-button,#human-analytica-button {max-width:calc((100vw - 60px) / 2)!important;min-width:0!important;width:auto!important;padding-inline:16px;}
+}
+
+/* Same portrait lock as native videos; no horizontal reflow on phones. */
+@media (orientation:landscape){html[data-platform="mobile"] #ha-motion-canvas{width:min(100vw,calc(100dvh * 9 / 16))!important;height:100dvh!important;left:50%!important;right:auto!important;transform:translateX(-50%);object-fit:contain!important;}}
+#sound-notification,#loading,#next-button,#human-analytica-button,#info-area,#device-info{z-index:10;}
+
+#loading.manual-start {pointer-events:auto;max-width: min(78vw,380px);color:#d0d0d0;text-align:center;}
+#start-artwork:not([hidden]){display:block;margin:16px auto 0;padding:12px 20px;border:1px solid #aaa;border-radius:4px;background:#151515;color:white;font:inherit;cursor:pointer;touch-action:manipulation;}
+#start-artwork[hidden]{display:none;}
+
+#motion-toggle[hidden]{display:none;}
+#motion-toggle:not([hidden]){display:inline-block;margin:0 0 18px;padding:8px 12px;color:#eee;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:4px;font:13px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;}
+@media(prefers-reduced-motion:reduce){#loading,#sound-notification,#next-button,#human-analytica-button,#info-area,#device-info{transition:none!important;animation:none!important;}}

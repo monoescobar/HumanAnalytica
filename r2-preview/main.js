@@ -1,6 +1,6 @@
 (() => {
  "use strict";
- const VERSION="V0.032-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+ const VERSION="V0.034-R2", mobile=/Android|iPhone|iPad|iPod|webOS|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) || (matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<=1024);
  const format=mobile?"mobile":"desktop";document.documentElement.dataset.platform=format;
  const $=id=>document.getElementById(id), videos=[$("video"),$("video2")], stage=$("video-container"), notification=$("sound-notification"), loading=$("loading"), info=$("info-area"), debug=$("device-info"), infoButton=$("next-button"), artistButton=$("human-analytica-button");
@@ -27,7 +27,7 @@
    $("sound-status").textContent="Sound: "+(sound?"On":"Off");
    $("last-modified").textContent="Mode: "+mode;
    $("device-count").textContent="Played this cycle: "+playlist.seen.size+"/"+playlist.count;
-   $("storage-key").textContent=initialDiagnostic;$("app-version").textContent=VERSION;
+   $("storage-key").textContent=initialDiagnostic;$("app-version").textContent=VERSION+(canvasPlayer?" · Canvas":"");
  }
  function toggleDebug(){debugShown=!debugShown;debug.classList.toggle("show",debugShown);controls(debugShown);updateDebug();}
  function toggleInfo(on=!infoShown){
@@ -92,6 +92,7 @@
  }
  function setSound(on,show=true){
    sound=on;
+   if(canvasPlayer){canvasPlayer.setSound(on);if(show)notice(sound?"Sound On":"Sound Off");return;}
    if(on){
      mutedFallback=false;
      unlockAudio();
@@ -104,7 +105,7 @@
    if(show)notice(sound?"Sound On":"Sound Off");
  }
  function toggleSound(){setSound(!sound);}
- function toggleMode(){mode=mode==="flow"?"hold":"flow";notice(mode==="hold"?"Hold<br><br>This image remains":"Flow<br><br>The sequence continues");}
+ function toggleMode(){mode=mode==="flow"?"hold":"flow";if(canvasPlayer)canvasPlayer.setMode(mode);notice(mode==="hold"?"Hold<br><br>This image remains":"Flow<br><br>The sequence continues");}
  function stopNext(){
    clearTimeout(preloadTimer);inactive.onloadeddata=inactive.oncanplay=inactive.onerror=null;
    loadingNext=false;ready=false;
@@ -140,6 +141,7 @@
    updateDebug(); if(clock===null)clock=requestAnimationFrame(tick);
    setTimeout(loadNext,mobile?1200:250);
  }
+ let canvasPlayer=null, canvasAttempted=false, canvasBooting=false;
  let catalogAttempts=0, startupBusy=false, initialItem=null, initialRetry=null, initialTries=0, initialBlocked=false, initialPlayPending=false, initialDiagnostic="";
  async function startup(){
    if(playing||startupBusy)return;startupBusy=true;
@@ -161,7 +163,7 @@
  // Let the native, visible, muted inline element start first. A transient
  // NotAllowedError is not a bad file: keep the same asset and retry on readiness.
  function tryFirst(id,trigger){
-   if(playing||id!==initialId||!initialItem||document.hidden||initialPlayPending)return;
+   if(playing||canvasBooting||canvasPlayer||id!==initialId||!initialItem||document.hidden||initialPlayPending)return;
    if(!active.paused)return;
    active.setAttribute("muted","");active.defaultMuted=true;active.muted=true;
    active.setAttribute("playsinline","");active.setAttribute("webkit-playsinline","");active.autoplay=true;
@@ -173,7 +175,8 @@
      if(err?.name==="NotAllowedError"){
        initialBlocked=true;console.warn("Muted inline playback was blocked",trigger);
        clearTimeout(initialRetry);
-       if(initialTries<5){initialRetry=setTimeout(()=>tryFirst(id,"retry"),Math.min(1500,250*initialTries));}
+       if(initialTries>=2&&!canvasAttempted&&!canvasBooting&&window.VideoDecoder&&!matchMedia("(prefers-reduced-motion: reduce)").matches){startCanvas(initialItem);}
+       else if(initialTries<5){initialRetry=setTimeout(()=>tryFirst(id,"retry"),Math.min(1500,250*initialTries));}
        else {clearTimeout(initialTimer);initialTimer=null;status("Automatic playback is blocked by this browser. Open in Safari or check Low Power Mode.");}
      }else if(initialTries<5){clearTimeout(initialRetry);initialRetry=setTimeout(()=>tryFirst(id,"readiness retry"),350);}
    });
@@ -182,7 +185,8 @@
    const item=playlist.reserve();
    if(!item){status("Video unavailable; reload to retry");return;}
    const id=++initialId;clearTimeout(initialTimer);clearTimeout(initialRetry);
-   initialItem=item;initialTries=0;initialBlocked=false;initialPlayPending=false;initialDiagnostic="";
+   initialItem=item;
+   if(new URLSearchParams(location.search).get("canvas")==="1"&&!canvasAttempted&&window.VideoDecoder&&!matchMedia("(prefers-reduced-motion: reduce)").matches){startCanvas(item);return;}initialTries=0;initialBlocked=false;initialPlayPending=false;initialDiagnostic="";
    active.style.opacity="1";active.style.zIndex="1";active.preload="auto";active.autoplay=true;active.setAttribute("muted","");active.defaultMuted=true;active.muted=true;active.playsInline=true;
    active.onplaying=()=>{if(id===initialId)onFirst(item);};
    const failed=()=>{if(id===initialId&&!playing){clearTimeout(initialTimer);clearTimeout(initialRetry);active.onplaying=active.onerror=active.onloadedmetadata=active.onloadeddata=active.oncanplay=null;playlist.fail(item.id);beginFirst();}};
@@ -192,6 +196,18 @@
    active.src=item.url; active.load();
    // Give layout/visibility and Safari's own autoplay event a chance to settle.
    requestAnimationFrame(()=>tryFirst(id,"visible frame"));
+ }
+ async function startCanvas(item){
+   if(!item||canvasAttempted||playing)return;canvasAttempted=true;canvasBooting=true;
+   clearTimeout(initialTimer);clearTimeout(initialRetry);initialTimer=null;initialRetry=null;initialId++;
+   active.onplaying=active.onerror=active.onloadedmetadata=active.onloadeddata=active.oncanplay=null;
+   active.pause();active.removeAttribute("src");active.load();active.autoplay=false;
+   status("Loading artwork");
+   try{
+     const {CanvasMotionPlayer}=await import("./canvas-engine.mjs?v=0.034");
+     canvasPlayer=new CanvasMotionPlayer({mobile,stage,reserve:async()=>{if(Date.now()-refreshAt>=60000)await refresh();return playlist.reserve();},onFirst:o=>{canvasBooting=false;playing=true;current=o;initialItem=null;playlist.played(o.id,o.etag);hideStatus();updateDebug();},onChanged:o=>{current=o;playlist.played(o.id,o.etag);updateDebug();},onSkip:o=>{playlist.fail(o.id);},onError:e=>{console.warn("Canvas playback",e.message);canvasPlayer=null;playing=false;canvasBooting=false;status("Animation unavailable. Tap to start video.");beginFirst();}});
+     await canvasPlayer.start(item);
+   }catch(e){console.warn("Canvas startup",e.message);canvasPlayer?.stop();canvasPlayer=null;canvasBooting=false;playing=false;initialItem=null;status("Animation unavailable. Tap to start video.");beginFirst();}
  }
  let switching=false;
  async function change(){
@@ -221,6 +237,7 @@
    clock=requestAnimationFrame(tick);
  }
  document.addEventListener("visibilitychange",()=>{
+   if(canvasPlayer){canvasPlayer.setVisible(!document.hidden);return;}
    if(document.hidden){if(clock!==null)cancelAnimationFrame(clock);clock=null;if(transition)finish();active.pause();}
    else if(!playing&&initialItem){initialTries=0;initialBlocked=false;initialPlayPending=false;tryFirst(initialId,"page visible");}
    else if(playing){active.play().catch(()=>{active.muted=true;active.play().catch(()=>{});});refresh();if(clock===null)clock=requestAnimationFrame(tick);loadNext();}
@@ -236,7 +253,7 @@
    stage.addEventListener("touchmove",e=>{if(button(e))return;if(e.cancelable)e.preventDefault();count(e);if(e.touches.length===1&&Math.hypot(e.touches[0].clientX-x,e.touches[0].clientY-y)>12)moved=true;},{passive:false});
    stage.addEventListener("touchend",e=>{
      if(button(e))return;if(e.cancelable)e.preventDefault();if(multi||moved||e.touches.length||performance.now()-start>350)return;
-     if(!playing){initialTries=0;initialPlayPending=false;tryFirst(initialId,"touch");return;}
+     if(!playing){if(canvasBooting)return;initialTries=0;initialPlayPending=false;tryFirst(initialId,"touch");return;}
      const now=performance.now();
      if(lastTap&&now-lastTap<=300){setSound(beforeTap,false);toggleMode();lastTap=0;}
      else{beforeTap=sound;toggleSound();lastTap=now;}
@@ -245,8 +262,8 @@
  }else{
    stage.addEventListener("click",e=>{
      if(e.target.closest("button"))return;
-     if(!playing){initialTries=0;initialPlayPending=false;tryFirst(initialId,"click");return;}
-     unlockAudio();desktopClicks++;clearTimeout(desktopTimer);
+     if(!playing){if(canvasBooting)return;initialTries=0;initialPlayPending=false;tryFirst(initialId,"click");return;}
+     if(!canvasPlayer)unlockAudio();desktopClicks++;clearTimeout(desktopTimer);
      if(desktopClicks===3){desktopClicks=0;document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();return;}
      desktopTimer=setTimeout(()=>{if(desktopClicks===1)toggleSound();if(desktopClicks===2)toggleMode();desktopClicks=0;},240);
    });
@@ -256,6 +273,6 @@
  info.addEventListener("click",()=>toggleInfo(false));
  document.addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();toggleSound();}else if(e.key.toLowerCase()==="f")toggleMode();else if(e.key.toLowerCase()==="i")toggleDebug();else if(e.key==="Escape")toggleInfo(false);});
  setTimeout(()=>{if(!timer)notice(mobile?"One Tap<br>Sound On / Off<br><br>Two Taps<br>Flow / Hold":"One Click<br>Sound On / Off<br><br>Two Clicks<br>Flow / Hold<br><br>Three Clicks<br>Full Screen");},1000);
- setInterval(()=>{if(!document.hidden&&playing){refresh().then(()=>{if(!pending&&!transition)loadNext();});}},60000);
+ setInterval(()=>{if(!document.hidden&&playing){refresh().then(()=>{if(!canvasPlayer&&!pending&&!transition)loadNext();});}},60000);
  startup();
 })();

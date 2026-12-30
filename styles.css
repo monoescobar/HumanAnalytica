@@ -421,3 +421,5 @@ html[data-platform="mobile"] #human-analytica-button {
 #motion-toggle[hidden]{display:none;}
 #motion-toggle:not([hidden]){display:inline-block;margin:0 0 18px;padding:8px 12px;color:#eee;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:4px;font:13px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;}
 @media(prefers-reduced-motion:reduce){#loading,#sound-notification,#next-button,#human-analytica-button,#info-area,#device-info{transition:none!important;animation:none!important;}}
+
+#install:not([hidden]){display:inline-block;margin:0 0 18px 8px;padding:10px 14px;min-height:44px;background:transparent;border:1px solid #888;border-radius:4px;color:#eee;font:inherit;cursor:pointer}
